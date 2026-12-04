@@ -1,95 +1,248 @@
 # Patih
 
-**Pustaka Sistem Pendukung Keputusan (SPK / MCDM) untuk PHP** · **Decision support (MCDM) library for PHP**
+**A framework-agnostic decision support (SPK / MCDM) library for PHP, where every calculation step is recorded.**
 
-[Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
+English · [Bahasa Indonesia](README.id.md)
 
-Status: **1.0** (stable API). Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP (Chang / Buckley), Fuzzy TOPSIS (Chen). See [CHANGELOG.md](CHANGELOG.md). Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
+[![CI](https://github.com/patih-php/patih/actions/workflows/ci.yml/badge.svg)](https://github.com/patih-php/patih/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/patih/patih)](https://packagist.org/packages/patih/patih)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+Decision-support research in Indonesia (SPK theses, student projects, internal tools) tends to rebuild SAW, WP, TOPSIS or AHP from scratch every time. Patih standardizes them behind one small API. Methods, normalizations, weightings and value conversions are interchangeable parts, and the **trace** of each calculation (raw matrix, normalization, weights, scores, ranking) can be exported as Markdown, HTML, LaTeX or JSON, so the worked-example tables of a thesis come straight from the code.
 
-## Bahasa Indonesia
+- Pure PHP 8.2+, zero runtime dependencies, no framework required
+- 10 methods, 6 weighting strategies, cross-checked against the Python library [pymcdm](https://github.com/pymcdm/pymcdm), independent reference calculations and hand-worked examples
+- Stable API: Semantic Versioning from 1.0 (see [Stability](#stability))
+- Documentation in Indonesian and English: <https://patih-php.github.io/patih/>
 
-Skripsi SPK biasanya menulis ulang SAW/WP/TOPSIS/AHP dari nol. Patih menyeragamkannya: metode, normalisasi, pembobotan, dan konversi nilai dapat dirangkai, dan **setiap langkah perhitungan tercatat** sehingga tabel Bab IV bisa dihasilkan otomatis.
+## Installation
 
 ```bash
-composer require patih/patih   # PHP >= 8.2, tanpa dependensi
+composer require patih/patih
 ```
+
+## Quick start
+
+Rate three candidates on two criteria and rank them with SAW. Text ratings are converted to numbers by a scale, and the weights (any positive numbers) are normalized automatically.
 
 ```php
 use Patih\Patih;
 use Patih\Domain\CriterionType;
 use Patih\Scale\CategoricalScale;
-use Patih\Trace\Export\MarkdownExporter;
 
 $matrix = Patih::matrix()
-    ->criterion('C1', 'Kedisiplinan', CriterionType::Benefit, 40, new CategoricalScale(['Cukup' => 2, 'Baik' => 3]))
-    ->criterion('C2', 'Gaji (juta)', CriterionType::Cost, 60)
-    ->alternative('A1', ['Baik', 4.5], 'Budi')
-    ->alternative('A2', ['Cukup', 6.0], 'Siti')
+    ->criterion('C1', 'Discipline', CriterionType::Benefit, 40,
+        new CategoricalScale(['Fair' => 2, 'Good' => 3, 'Excellent' => 4]))
+    ->criterion('C2', 'Salary (million)', CriterionType::Cost, 60)
+    ->alternative('A1', ['Good', 4.5], 'Budi')
+    ->alternative('A2', ['Fair', 6.0], 'Siti')
+    ->alternative('A3', ['Excellent', 5.0], 'Andi')
     ->build();
 
-$result = Patih::method('saw')->roundEachStep(4)->evaluate($matrix);
+$result = Patih::method('saw')->evaluate($matrix);
 
-$result->best();                    // 'A1'
-$result->scores();                  // ['A1' => ..., 'A2' => ...]
-$result->ranking()->ranks;          // peringkat (1, 2, 2, 4 bila seri)
-echo (new MarkdownExporter())->export($result->trace());   // juga HtmlTableExporter, LatexExporter, ArrayExporter
+$result->best();             // 'A3'
+$result->scores();           // ['A1' => 0.9, 'A2' => 0.65, 'A3' => 0.94]
+$result->ranking()->ranks;   // ['A1' => 2, 'A2' => 3, 'A3' => 1]
 ```
 
-Poin penting:
+## Supported methods
 
-- **Metode**: `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`, `fuzzy-ahp`, `fuzzy-topsis`. Varian mengikuti rujukan Indonesia (Kusumadewi dkk., 2006) dan dapat diganti lewat enum, misalnya `new WeightedProduct(CostHandling::NormalizedRatio)`.
-- **Pembobotan**: `Direct` (bawaan; desimal, persen, atau skala 1–5, otomatis dinormalisasi), `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic`. Hibrida cukup `->weightedBy(new AhpPairwise($matriks))`.
-- **Konversi nilai**: `RangeScale` dan `CategoricalScale` pada kriteria; nilai yang tidak terpetakan melempar `UnmappedValue` yang menyebut alternatif dan kriterianya.
-- **`roundEachStep(n)`**: pembulatan tiap langkah diteruskan ke langkah berikutnya, agar hasil sama dengan hitungan manual.
-- **AHP**: bawaan *normalisasi kolom + rata-rata baris*; `AhpMethod::Eigenvector` tersedia. CR > 0,1 melempar `InconsistentPairwise` kecuali `->allowInconsistent()`.
-- **Bahasa jejak**: `Patih::locale('en')` atau `new MarkdownExporter('en')`; bawaan Indonesia.
-- **Keputusan kelompok**: `GroupAggregation::pairwise()` (AIJ) dan `::ratings()` (rata-rata aritmetik/geometrik).
-- **ELECTRE I** menghasilkan urutan parsial: `scores()` bernilai `null`, gunakan `$result->outranking()` untuk relasi dan kernel.
-- **Input**: `ArrayAdapter`, `CsvAdapter`.
+Pick a method by name with `Patih::method('name')`, or construct the class directly to set its options.
 
-Contoh lengkap: [`examples/`](examples). Pengembangan: `composer test`, `composer analyse`, `composer cs`.
+| Name | Method | Family | What it does |
+|---|---|---|---|
+| `saw` | Simple Additive Weighting | Scoring | Weighted sum of linearly normalized values. The classic baseline. |
+| `wp` | Weighted Product | Scoring | Multiplies normalized values raised to their weights; costs use a negative exponent (or a ratio, via `CostHandling`). |
+| `topsis` | TOPSIS | Distance to ideal | Ranks by closeness to the ideal solution and distance from the anti-ideal one. |
+| `ahp` | Analytic Hierarchy Process | Pairwise comparison | Derives priorities from pairwise judgments of criteria and alternatives, with a consistency check (CR ≤ 0.1). |
+| `moora` | MOORA | Scoring | Vector-normalized benefit sum minus cost sum. |
+| `vikor` | VIKOR | Compromise | Balances group utility and individual regret; reports whether the compromise conditions hold. |
+| `promethee` | PROMETHEE II | Outranking | Complete ranking from net flows of pairwise preferences, with per-criterion preference functions. |
+| `electre` | ELECTRE I | Outranking | Concordance and discordance produce a partial order and a kernel instead of scores. |
+| `fuzzy-ahp` | Fuzzy AHP | Fuzzy pairwise | AHP with triangular fuzzy judgments; Chang extent analysis (default) or Buckley. |
+| `fuzzy-topsis` | Fuzzy TOPSIS | Fuzzy distance | TOPSIS on linguistic ratings ("High", "Very High") as triangular fuzzy numbers (Chen, 2000). |
 
----
+Method variants follow the most-cited Indonesian reference (Kusumadewi et al., 2006) by default and are switched through enums or named arguments, for example `new WeightedProduct(CostHandling::NormalizedRatio)`.
 
-## English
+### Weighting strategies
 
-Indonesian SPK research tends to rebuild SAW/WP/TOPSIS/AHP from scratch each time. Patih standardizes them: methods, normalizations, weightings and value conversions are composable, and **every calculation step is recorded** so the worked-example tables of a thesis can be generated.
+Any method accepts a strategy through `->weightedBy()`, which is how hybrids such as AHP-TOPSIS or Entropy-SAW are built.
 
-```bash
-composer require patih/patih   # PHP >= 8.2, zero dependencies
-```
+| Class | Weights come from |
+|---|---|
+| `Direct` (default) | The values on the criteria (decimals, percentages or 1-5 ratings; normalized to sum 1). |
+| `Roc`, `RankSum` | A criterion priority order (rank order centroid, rank sum). |
+| `AhpPairwise` | A pairwise comparison matrix of the criteria. |
+| `FuzzyAhpPairwise` | A fuzzy pairwise matrix (Chang or Buckley). |
+| `Entropy` | The data itself: criteria with more dispersion weigh more. |
+| `Critic` | The data: contrast intensity and correlation between criteria. |
+
+## Usage examples
+
+### Hybrid: AHP weights with TOPSIS ranking
 
 ```php
-$result = Patih::method('topsis')
-    ->weightedBy(new AhpPairwise([[1, 3], [1 / 3, 1]]))   // AHP weights + TOPSIS ranking
-    ->roundEachStep(4)                                    // optional: reproduce hand calculations
-    ->evaluate($matrix);
+use Patih\Weighting\AhpPairwise;
 
-Patih::locale('en');                                      // trace labels (default: Indonesian)
-echo (new MarkdownExporter())->export($result->trace());
+$result = Patih::method('topsis')
+    ->weightedBy(new AhpPairwise([
+        [1,     3],     // C1 is 3x as important as C2
+        [1 / 3, 1],
+    ]))
+    ->evaluate($matrix);
 ```
 
-- **Methods:** `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`, `fuzzy-ahp`, `fuzzy-topsis`; variants follow Kusumadewi et al. (2006) by default and are selectable via enums.
-- **Weighting:** `Direct`, `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic` (any positive weights are auto-normalized to sum 1).
-- **Scales:** convert raw values (ranges, categories) before calculation; conversions appear in the trace.
-- **AHP:** column-mean (default) or eigenvector priorities; CR > 0.1 throws unless `allowInconsistent()`.
-- **Ranking:** standard competition ranking (1, 2, 2, 4) with ties flagged. ELECTRE I returns a partial order (`scores()` is `null`; see `$result->outranking()` for the relation and kernel).
-- **Group decisions:** `GroupAggregation::pairwise()` (AIJ geometric mean) and `::ratings()` (arithmetic or geometric mean).
-- **Exports:** Markdown, HTML (class hooks, no bundled CSS), LaTeX (`booktabs`), JSON.
-- **Extending:** `MethodRegistry::register('name', fn (array $options) => new MyMethod())`.
+A pairwise matrix with CR > 0.1 throws `InconsistentPairwise` (the message includes CR, CI and RI). Call `->allowInconsistent()` on the weighting to proceed with a warning in the trace instead.
 
-## Development
+### Objective weights from the data
 
-Dev shell with Nix (`nix develop`) or any PHP ≥ 8.2 + Composer. `composer test` (Pest), `composer analyse` (PHPStan max), `composer cs`.
-`tests/Fixtures/pymcdm.json` is generated by `tools/pymcdm_fixtures.py` (dev only, output committed).
+```php
+use Patih\Weighting\Entropy;
 
-## License
+$result = Patih::method('saw')->weightedBy(new Entropy())->evaluate($matrix);
+```
 
-MIT. See [LICENSE](LICENSE) and [CITATION.cff](CITATION.cff).
+### Full AHP with pairwise judgments of the alternatives
+
+```php
+use Patih\Method\Ahp;
+
+$ahp = new Ahp(
+    alternativePairwise: [
+        'C1' => [[1, 3, 5], [1 / 3, 1, 2], [1 / 5, 1 / 2, 1]],
+        'C2' => [[1, 1 / 2, 1 / 4], [2, 1, 1 / 2], [4, 2, 1]],
+    ],
+    criteriaPairwise: [[1, 3], [1 / 3, 1]],
+);
+
+$result = $ahp->evaluate($matrix);   // cell values are ignored; the judgments decide
+```
+
+### Reproduce a hand calculation
+
+`roundEachStep(n)` rounds every intermediate result and feeds the rounded value forward, which is what a manual calculation does, so your tables match the printed ones.
+
+```php
+$result = Patih::method('topsis')->roundEachStep(4)->evaluate($matrix);
+```
+
+### Show the calculation steps
+
+```php
+use Patih\Trace\Export\MarkdownExporter;   // also HtmlTableExporter, LatexExporter, ArrayExporter
+
+Patih::locale('en');                       // trace labels; default is Indonesian
+echo (new MarkdownExporter())->export($result->trace());
+// ### Initial Decision Matrix, ### Value Conversion Table, ### Weight Normalization,
+// ### Normalized Matrix, ### Preference Scores, ### Ranking
+```
+
+HTML tables carry class hooks and no bundled CSS; LaTeX output uses `booktabs`.
+
+### Convert raw values with scales
+
+```php
+use Patih\Scale\RangeScale;
+
+// [from, to) => score; null leaves a side unbounded
+new RangeScale([[null, 20, 1], [20, 40, 2], [40, null, 3]]);
+```
+
+A value no scale can map throws `UnmappedValue` naming the alternative, the criterion and the value.
+
+### Outranking and compromise methods
+
+```php
+use Patih\Method\Preference;
+use Patih\Method\PrometheeII;
+
+$vikor = Patih::method('vikor', ['v' => 0.5])->evaluate($matrix);      // lowest Q is best
+
+$promethee = (new PrometheeII(['C1' => Preference::VShape(30.0)]))->evaluate($matrix);
+
+$electre = Patih::method('electre')->evaluate($matrix);
+$electre->scores();                         // null: ELECTRE I gives a partial order
+$electre->outranking()->kernel;             // alternatives that are not outranked
+$electre->outranking()->outranks('A2', 'A1');
+```
+
+### Fuzzy TOPSIS with linguistic ratings
+
+```php
+use Patih\Domain\CriterionType;
+use Patih\Fuzzy\LinguisticScale;
+
+$matrix = Patih::matrix()
+    ->criterion('C1', 'Price', CriterionType::Cost)
+    ->criterion('C2', 'Quality', CriterionType::Benefit)
+    ->alternative('A1', ['High', 'Medium'])
+    ->alternative('A2', ['Medium', 'Very High'])
+    ->build();
+
+$result = Patih::method('fuzzy-topsis', [
+    'ratings'    => LinguisticScale::ratings('en'),
+    'importance' => LinguisticScale::importance('en'),
+    'weights'    => ['C1' => 'High', 'C2' => 'Very High'],
+])->evaluate($matrix);
+```
+
+### Load data from CSV
+
+```php
+use Patih\Domain\Criterion;
+use Patih\Input\CsvAdapter;
+
+$criteria = [
+    new Criterion('C1', 'Price', CriterionType::Cost, 50),
+    new Criterion('C2', 'Quality', CriterionType::Benefit, 50, new CategoricalScale(['Poor' => 1, 'Good' => 2])),
+];
+
+$matrix = CsvAdapter::fromFile('candidates.csv', $criteria)->toMatrix();   // columns: alt,C1,C2
+```
+
+### Group decisions
+
+```php
+use Patih\Group\GroupAggregation;
+use Patih\Group\Mean;
+
+$pairwise = GroupAggregation::pairwise([$expert1, $expert2, $expert3]);   // geometric mean (AIJ)
+$matrix   = GroupAggregation::ratings([$m1, $m2, $m3], Mean::Geometric);  // combine rating matrices
+```
+
+### Register your own method
+
+```php
+use Patih\Registry\MethodRegistry;
+
+MethodRegistry::register('mine', fn (array $options) => new MyMethod());
+Patih::method('mine');
+```
+
+More runnable scripts are in [`examples/`](examples).
+
+## Ranking semantics
+
+Standard competition ranking (1, 2, 2, 4) with ties flagged. `Result::scores()` is `null` for methods that do not produce scores (ELECTRE I), and `isCompleteRanking()` tells you whether every alternative is ranked.
 
 ## Stability
 
-From 1.0.0 Patih follows [Semantic Versioning](https://semver.org/). Covered by the promise: every non-`@internal` class, interface, enum, constant and public or protected method listed in `tests/Fixtures/public-api.txt` (including the extension points `Method`, `AbstractMethod`, `Normalizer`, `WeightingMethod`, `Scale`, `Exporter`, `Adapter`), the registry names (`saw`, `wp`, …) and their options, and the trace step keys (`matrix.raw`, `scores`, …). Not covered: `@internal` classes, the numeric text of trace labels in `src/Lang`, and added PHP-version support. Raising the minimum PHP version only happens in a major release.
+From 1.0.0 Patih follows [Semantic Versioning](https://semver.org/). Covered by the promise: every non-`@internal` class, interface, enum, constant and public or protected method listed in `tests/Fixtures/public-api.txt` (including the extension points `Method`, `AbstractMethod`, `Normalizer`, `WeightingMethod`, `Scale`, `Exporter`, `Adapter`), the registry names (`saw`, `wp`, …) and their options, and the trace step keys (`matrix.raw`, `scores`, …). Not covered: `@internal` classes, the text of trace labels in `src/Lang`, and added PHP-version support. Raising the minimum PHP version only happens in a major release. See [CHANGELOG.md](CHANGELOG.md).
 
+## Development
+
+Use the Nix dev shell (`nix develop`) or any PHP ≥ 8.2 with Composer.
+
+```bash
+composer test      # Pest
+composer analyse   # PHPStan, level max
+composer cs        # PHP-CS-Fixer (dry run)
+composer docs      # regenerate the method pages by running every example
+```
+
+`tests/Fixtures/pymcdm.json` is generated by `tools/pymcdm_fixtures.py` (development only; the output is committed).
+
+## Citation and license
+
+MIT. See [LICENSE](LICENSE). To cite Patih, use [CITATION.cff](CITATION.cff).
