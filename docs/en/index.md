@@ -10,7 +10,7 @@ hero:
       link: /en/guide/getting-started
     - theme: alt
       text: GitHub
-      link: https://github.com/patih/patih
+      link: https://github.com/patih-php/patih
 features:
   - title: 10 methods
     details: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP, Fuzzy TOPSIS, with variants that follow the Indonesian references.

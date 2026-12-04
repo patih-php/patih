@@ -31,7 +31,7 @@ export default defineConfig({
   base: '/patih/',
   cleanUrls: true,
   lastUpdated: false,
-  themeConfig: { socialLinks: [{ icon: 'github', link: 'https://github.com/patih/patih' }] },
+  themeConfig: { socialLinks: [{ icon: 'github', link: 'https://github.com/patih-php/patih' }] },
   locales: {
     root: {
       label: 'Bahasa Indonesia',

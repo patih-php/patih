@@ -3,7 +3,7 @@ message: "If you use Patih in research, please cite it as below."
 title: "Patih: a traceable multi-criteria decision support library for PHP"
 type: software
 license: MIT
-repository-code: "https://github.com/patih/patih"
+repository-code: "https://github.com/patih-php/patih"
 authors:
   - name: "Patih contributors"
 version: "1.0.0"
