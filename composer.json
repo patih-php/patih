@@ -37,7 +37,8 @@
         "analyse": "phpstan analyse",
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs:fix": "php-cs-fixer fix",
-        "docs": "php tools/build-docs.php"
+        "docs": "php tools/build-docs.php",
+        "api:update": "php tools/public-api.php > tests/Fixtures/public-api.txt"
     },
     "config": {
         "sort-packages": true,
@@ -45,5 +46,10 @@
             "pestphp/pest-plugin": true
         }
     },
-    "minimum-stability": "stable"
+    "minimum-stability": "stable",
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    }
 }

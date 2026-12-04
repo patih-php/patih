@@ -17,6 +17,8 @@ use Patih\Trace\TraceRecorder;
  * `null` cell takes the reciprocal of its transposed cell, so only one triangle has to be filled in.
  * Consistency is checked on the matrix of modal values (m) with the crisp AHP test (column-mean, CR ≤ 0.1);
  * the fuzzy methods themselves have no consistency measure.
+ *
+ * @internal not covered by the 1.x backward-compatibility promise; use FuzzyAhpPairwise or FuzzyAhp
  */
 final class FuzzyPairwiseSolver
 {

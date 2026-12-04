@@ -4,7 +4,7 @@
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
-Status: **0.3**. Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP (Chang / Buckley), Fuzzy TOPSIS (Chen). Roadmap: 1.0 stable API. Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
+Status: **1.0** (stable API). Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP (Chang / Buckley), Fuzzy TOPSIS (Chen). See [CHANGELOG.md](CHANGELOG.md). Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
 
 ---
 
@@ -88,3 +88,8 @@ Dev shell with Nix (`nix develop`) or any PHP ≥ 8.2 + Composer. `composer test
 ## License
 
 MIT. See [LICENSE](LICENSE) and [CITATION.cff](CITATION.cff).
+
+## Stability
+
+From 1.0.0 Patih follows [Semantic Versioning](https://semver.org/). Covered by the promise: every non-`@internal` class, interface, enum, constant and public or protected method listed in `tests/Fixtures/public-api.txt` (including the extension points `Method`, `AbstractMethod`, `Normalizer`, `WeightingMethod`, `Scale`, `Exporter`, `Adapter`), the registry names (`saw`, `wp`, …) and their options, and the trace step keys (`matrix.raw`, `scores`, …). Not covered: `@internal` classes, the numeric text of trace labels in `src/Lang`, and added PHP-version support. Raising the minimum PHP version only happens in a major release.
+

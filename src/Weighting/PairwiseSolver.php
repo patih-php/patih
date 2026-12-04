@@ -9,7 +9,11 @@ use Patih\Exception\InvalidMatrix;
 use Patih\Trace\Step;
 use Patih\Trace\TraceRecorder;
 
-/** Priority vector + consistency check for one AHP pairwise comparison matrix. */
+/**
+ * Priority vector + consistency check for one AHP pairwise comparison matrix.
+ *
+ * @internal not covered by the 1.x backward-compatibility promise; use AhpPairwise or Ahp
+ */
 final class PairwiseSolver
 {
     /** Saaty's random index by matrix order (index 1 = n of 1). */

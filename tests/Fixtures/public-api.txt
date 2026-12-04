@@ -1,0 +1,268 @@
+final class Patih\Builder\DecisionMatrixBuilder
+  public function alternative(string $code, array $values, string $name = ''): self
+  public function build(): Patih\Domain\DecisionMatrix
+  public function criterion(string $code, string $name, Patih\Domain\CriterionType $type, ?float $weight = NULL, ?Patih\Scale\Scale $scale = NULL): self
+final class Patih\Domain\Alternative
+  public function __construct(string $code, string $name = ''): mixed
+  public function label(): string
+final class Patih\Domain\Criterion
+  public function __construct(string $code, string $name, Patih\Domain\CriterionType $type, ?float $weight = NULL, ?Patih\Scale\Scale $scale = NULL): mixed
+  public function isBenefit(): bool
+enum Patih\Domain\CriterionType
+  const Benefit
+  const Cost
+  public static function cases(): array
+  public static function from(string|int $value): static
+  public static function tryFrom(string|int $value): ?static
+final class Patih\Domain\DecisionMatrix
+  public function __construct(array $criteria, array $alternatives, array $values): mixed
+  public function value(string $alternative, string $criterion): string|int|float
+final class Patih\Domain\NumericMatrix
+  public function __construct(array $alternatives, array $criteria, array $cells): mixed
+  public function column(string $criterion): array
+  public function get(string $alternative, string $criterion): float
+  public function map(callable $fn): self
+  public function rows(): array
+  public function withColumn(string $criterion, array $values): self
+final class Patih\Domain\Outranking
+  public function __construct(array $relation, array $kernel): mixed
+  public function dominatedBy(string $alternative): array
+  public function outranks(string $a, string $b): bool
+final class Patih\Domain\Ranking
+  public function __construct(array $ranks, bool $complete = true): mixed
+  public static function fromScores(array $scores, bool $higherIsBetter = true): self
+  public function hasTies(): bool
+  public function isTied(string $alternative): bool
+  public function ordered(): array
+  public function rankOf(string $alternative): int
+final class Patih\Domain\Result
+  public function __construct(?array $scores, Patih\Domain\Ranking $ranking, Patih\Trace\Trace $trace, ?Patih\Domain\Outranking $outranking = NULL): mixed
+  public function best(): string
+  public function isCompleteRanking(): bool
+  public function outranking(): ?Patih\Domain\Outranking
+  public function ranking(): Patih\Domain\Ranking
+  public function scores(): ?array
+  public function trace(): Patih\Trace\Trace
+final class Patih\Domain\Weights
+  public function __construct(array $values): mixed
+  public function get(string $criterion): float
+  public static function normalize(array $raw): self
+final class Patih\Exception\InconsistentPairwise extends Patih\Exception\PatihException
+  public static function for(float $cr, float $ci, float $ri, ?string $subject): self
+final class Patih\Exception\InvalidMatrix extends Patih\Exception\PatihException
+class Patih\Exception\PatihException extends RuntimeException
+final class Patih\Exception\UnmappedValue extends Patih\Exception\PatihException
+  public static function for(string $alternative, string $criterion, mixed $value): self
+final class Patih\Fuzzy\LinguisticScale
+  public function __construct(array $terms): mixed
+  public function convert(Patih\Fuzzy\TriangularFuzzyNumber|string|int|float $raw): ?Patih\Fuzzy\TriangularFuzzyNumber
+  public static function importance(?string $locale = NULL): self
+  public static function ratings(?string $locale = NULL): self
+  public function terms(): array
+final class Patih\Fuzzy\SaatyScale
+  public static function fuzzify(int|float $judgment): Patih\Fuzzy\TriangularFuzzyNumber
+final class Patih\Fuzzy\TriangularFuzzyNumber implements Stringable
+  public function __construct(float $l, float $m, float $u): mixed
+  public function __toString(): string
+  public function add(self $other): self
+  public static function crisp(float $value): self
+  public function defuzzify(): float
+  public function distance(self $other): float
+  public static function fromArray(array $triple): self
+  public function map(callable $fn): self
+  public function multiply(self $other): self
+  public function possibilityGeq(self $other): float
+  public function reciprocal(): self
+final class Patih\Group\GroupAggregation
+  public static function pairwise(array $matrices): array
+  public static function ratings(array $matrices, Patih\Group\Mean $mean = \Patih\Group\Mean::Arithmetic): Patih\Domain\DecisionMatrix
+enum Patih\Group\Mean
+  const Arithmetic
+  const Geometric
+  public static function cases(): array
+interface Patih\Input\Adapter
+  public abstract function toMatrix(): Patih\Domain\DecisionMatrix
+final class Patih\Input\ArrayAdapter implements Patih\Input\Adapter
+  public function __construct(array $criteria, array $rows, array $names = array (
+)): mixed
+  public function toMatrix(): Patih\Domain\DecisionMatrix
+final class Patih\Input\CsvAdapter implements Patih\Input\Adapter
+  public static function fromFile(string $path, array $criteria): self
+  public static function fromString(string $csv, array $criteria): self
+  public function toMatrix(): Patih\Domain\DecisionMatrix
+final class Patih\Lang\Lang
+  public static function default(?string $locale = NULL): string
+  public static function get(string $key, ?string $locale = NULL): string
+abstract class Patih\Method\AbstractMethod implements Patih\Method\Method
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+  protected function conclude(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): Patih\Domain\Result
+  protected function convert(Patih\Domain\DecisionMatrix $matrix, Patih\Trace\TraceRecorder $trace): Patih\Domain\NumericMatrix
+  public function evaluate(Patih\Domain\DecisionMatrix $matrix): Patih\Domain\Result
+  protected function higherIsBetter(): bool
+  protected function normalizeAll(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Normalization\Normalizer $default, Patih\Trace\TraceRecorder $trace): Patih\Domain\NumericMatrix
+  protected function recordRawMatrix(Patih\Domain\DecisionMatrix $matrix, Patih\Trace\TraceRecorder $trace): void
+  protected function recordScores(string $key, array $scores, Patih\Trace\TraceRecorder $trace): array
+  protected function resolveWeights(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Trace\TraceRecorder $trace): Patih\Domain\Weights
+  public function roundEachStep(int $decimals, int $mode = 1): static
+  public function using(Patih\Normalization\Normalizer $normalizer): static
+  public function weightedBy(Patih\Weighting\WeightingMethod $weighting): static
+final class Patih\Method\Ahp extends Patih\Method\AbstractMethod
+  public function __construct(array $alternativePairwise, ?array $criteriaPairwise = NULL, Patih\Weighting\AhpMethod $ahpMethod = \Patih\Weighting\AhpMethod::ColumnMean, bool $allowInconsistent = false): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+  public function allowInconsistent(): self
+  protected function convert(Patih\Domain\DecisionMatrix $matrix, Patih\Trace\TraceRecorder $trace): Patih\Domain\NumericMatrix
+  protected function resolveWeights(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Trace\TraceRecorder $trace): Patih\Domain\Weights
+enum Patih\Method\CostHandling
+  const NegativeExponent
+  const NormalizedRatio
+  public static function cases(): array
+final class Patih\Method\ElectreI extends Patih\Method\AbstractMethod
+  public function __construct(?float $concordanceThreshold = NULL, ?float $discordanceThreshold = NULL): mixed
+  protected function conclude(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): Patih\Domain\Result
+final class Patih\Method\FuzzyAhp extends Patih\Method\AbstractMethod
+  public function __construct(array $alternativePairwise, ?array $criteriaPairwise = NULL, Patih\Weighting\FuzzyAhpMethod $fuzzyMethod = \Patih\Weighting\FuzzyAhpMethod::Chang, bool $allowInconsistent = false): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+  public function allowInconsistent(): self
+  protected function convert(Patih\Domain\DecisionMatrix $matrix, Patih\Trace\TraceRecorder $trace): Patih\Domain\NumericMatrix
+  protected function resolveWeights(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Trace\TraceRecorder $trace): Patih\Domain\Weights
+final class Patih\Method\FuzzyTopsis extends Patih\Method\AbstractMethod
+  public function __construct(?Patih\Fuzzy\LinguisticScale $ratings = NULL, ?array $criteriaWeights = NULL, ?Patih\Fuzzy\LinguisticScale $importance = NULL): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+  protected function convert(Patih\Domain\DecisionMatrix $matrix, Patih\Trace\TraceRecorder $trace): Patih\Domain\NumericMatrix
+  protected function resolveWeights(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Trace\TraceRecorder $trace): Patih\Domain\Weights
+interface Patih\Method\Method
+  public abstract function evaluate(Patih\Domain\DecisionMatrix $matrix): Patih\Domain\Result
+  public abstract function roundEachStep(int $decimals, int $mode = 1): static
+  public abstract function using(Patih\Normalization\Normalizer $normalizer): static
+  public abstract function weightedBy(Patih\Weighting\WeightingMethod $weighting): static
+final class Patih\Method\Moora extends Patih\Method\AbstractMethod
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Method\Preference
+  public static function Gaussian(float $s): self
+  public static function Level(float $q, float $p): self
+  public static function Linear(float $q, float $p): self
+  public static function UShape(float $q): self
+  public static function Usual(): self
+  public static function VShape(float $p): self
+  public function value(float $d): float
+final class Patih\Method\PrometheeII extends Patih\Method\AbstractMethod
+  public function __construct(array $preferences = array (
+)): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Method\Saw extends Patih\Method\AbstractMethod
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Method\Topsis extends Patih\Method\AbstractMethod
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Method\Vikor extends Patih\Method\AbstractMethod
+  public function __construct(float $v = 0.5): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+  protected function higherIsBetter(): bool
+final class Patih\Method\WeightedProduct extends Patih\Method\AbstractMethod
+  public function __construct(Patih\Method\CostHandling $costHandling = \Patih\Method\CostHandling::NegativeExponent): mixed
+  protected function aggregate(Patih\Domain\DecisionMatrix $matrix, Patih\Domain\NumericMatrix $numeric, Patih\Domain\Weights $weights, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Normalization\Linear implements Patih\Normalization\Normalizer
+  public function normalize(array $column, Patih\Domain\CriterionType $type): array
+final class Patih\Normalization\Max implements Patih\Normalization\Normalizer
+  public function normalize(array $column, Patih\Domain\CriterionType $type): array
+final class Patih\Normalization\MinMax implements Patih\Normalization\Normalizer
+  public function normalize(array $column, Patih\Domain\CriterionType $type): array
+interface Patih\Normalization\Normalizer
+  public abstract function normalize(array $column, Patih\Domain\CriterionType $type): array
+final class Patih\Normalization\Sum implements Patih\Normalization\Normalizer
+  public function normalize(array $column, Patih\Domain\CriterionType $type): array
+final class Patih\Normalization\Vector implements Patih\Normalization\Normalizer
+  public function normalize(array $column, Patih\Domain\CriterionType $type): array
+final class Patih\Patih
+  public static function locale(?string $locale = NULL): string
+  public static function matrix(): Patih\Builder\DecisionMatrixBuilder
+  public static function method(string $name, array $options = array (
+)): Patih\Method\Method
+final class Patih\Registry\MethodRegistry
+  public static function create(string $name, array $options = array (
+)): Patih\Method\Method
+  public static function names(): array
+  public static function register(string $name, callable $factory): void
+final class Patih\Scale\CategoricalScale implements Patih\Scale\Scale
+  public function __construct(array $labels): mixed
+  public function convert(string|int|float $raw): ?float
+  public function describe(): array
+final class Patih\Scale\RangeScale implements Patih\Scale\Scale
+  public function __construct(array $ranges): mixed
+  public function convert(string|int|float $raw): ?float
+  public function describe(): array
+interface Patih\Scale\Scale
+  public abstract function convert(string|int|float $raw): ?float
+  public abstract function describe(): array
+abstract class Patih\Trace\Export\AbstractExporter implements Patih\Trace\Export\Exporter
+  public function __construct(?string $locale = NULL, int $precision = 4): mixed
+  protected function format(string|int|float|bool $value): string
+  protected function label(string $key): string
+  protected function title(Patih\Trace\Step $step): string
+final class Patih\Trace\Export\ArrayExporter extends Patih\Trace\Export\AbstractExporter
+  public function export(Patih\Trace\Trace $trace): string
+  public function toArray(Patih\Trace\Trace $trace): array
+interface Patih\Trace\Export\Exporter
+  public abstract function export(Patih\Trace\Trace $trace): string
+final class Patih\Trace\Export\HtmlTableExporter extends Patih\Trace\Export\AbstractExporter
+  public function export(Patih\Trace\Trace $trace): string
+final class Patih\Trace\Export\LatexExporter extends Patih\Trace\Export\AbstractExporter
+  public function export(Patih\Trace\Trace $trace): string
+final class Patih\Trace\Export\MarkdownExporter extends Patih\Trace\Export\AbstractExporter
+  public function export(Patih\Trace\Trace $trace): string
+final class Patih\Trace\RoundingPolicy
+  public function apply(float $value): float
+  public static function decimals(int $decimals, int $mode = 1): self
+  public function describe(): ?string
+  public static function none(): self
+final class Patih\Trace\Step
+  public function __construct(string $key, array $columns = array (
+), array $rows = array (
+), array $meta = array (
+), ?string $subject = NULL): mixed
+final class Patih\Trace\Trace
+  public function __construct(array $steps, ?string $rounding = NULL): mixed
+final class Patih\Trace\TraceRecorder
+  public function __construct(Patih\Trace\RoundingPolicy $rounding): mixed
+  public function fork(): self
+  public function record(Patih\Trace\Step $step): void
+  public function recordMatrix(string $key, Patih\Domain\NumericMatrix $matrix, ?string $subject = NULL): void
+  public function round(float $value): float
+  public function roundMap(array $values): array
+  public function roundMatrix(Patih\Domain\NumericMatrix $matrix): Patih\Domain\NumericMatrix
+  public function trace(): Patih\Trace\Trace
+abstract class Patih\Weighting\AbstractRankWeighting implements Patih\Weighting\WeightingMethod
+  public function __construct(array $order): mixed
+  protected abstract function stepKey(): string
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+  protected abstract function weightAt(int $rank, int $n): float
+enum Patih\Weighting\AhpMethod
+  const ColumnMean
+  const Eigenvector
+  public static function cases(): array
+final class Patih\Weighting\AhpPairwise implements Patih\Weighting\WeightingMethod
+  public function __construct(array $matrix, Patih\Weighting\AhpMethod $method = \Patih\Weighting\AhpMethod::ColumnMean, bool $allowInconsistent = false): mixed
+  public function allowInconsistent(): self
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Weighting\Critic implements Patih\Weighting\WeightingMethod
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Weighting\Direct implements Patih\Weighting\WeightingMethod
+  public function __construct(?array $weights = NULL): mixed
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Weighting\Entropy implements Patih\Weighting\WeightingMethod
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+enum Patih\Weighting\FuzzyAhpMethod
+  const Chang
+  const Buckley
+  public static function cases(): array
+final class Patih\Weighting\FuzzyAhpPairwise implements Patih\Weighting\WeightingMethod
+  public function __construct(array $matrix, Patih\Weighting\FuzzyAhpMethod $method = \Patih\Weighting\FuzzyAhpMethod::Chang, bool $allowInconsistent = false): mixed
+  public function allowInconsistent(): self
+  public function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
+final class Patih\Weighting\RankSum extends Patih\Weighting\AbstractRankWeighting
+  protected function stepKey(): string
+  protected function weightAt(int $rank, int $n): float
+final class Patih\Weighting\Roc extends Patih\Weighting\AbstractRankWeighting
+  protected function stepKey(): string
+  protected function weightAt(int $rank, int $n): float
+interface Patih\Weighting\WeightingMethod
+  public abstract function weigh(array $criteria, Patih\Domain\NumericMatrix $data, Patih\Trace\TraceRecorder $trace): array
