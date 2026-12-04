@@ -4,7 +4,7 @@
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
-Status: **0.1** (SAW, WP, TOPSIS, AHP). Roadmap: 0.2 MOORA, VIKOR, PROMETHEE II, ELECTRE I, Entropy, CRITIC, group aggregation, docs site · 0.3 fuzzy AHP / TOPSIS · 1.0 stable API.
+Status: **0.2**. Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I. Roadmap: 0.3 fuzzy AHP / TOPSIS · 1.0 stable API. Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
 
 ---
 
@@ -39,12 +39,14 @@ echo (new MarkdownExporter())->export($result->trace());   // juga HtmlTableExpo
 
 Poin penting:
 
-- **Metode**: `saw`, `wp`, `topsis`, `ahp`. Varian mengikuti rujukan Indonesia (Kusumadewi dkk., 2006) dan dapat diganti lewat enum, misalnya `new WeightedProduct(CostHandling::NormalizedRatio)`.
-- **Pembobotan**: `Direct` (bawaan; desimal, persen, atau skala 1–5, otomatis dinormalisasi), `Roc`, `RankSum`, `AhpPairwise`. Hibrida cukup `->weightedBy(new AhpPairwise($matriks))`.
+- **Metode**: `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`. Varian mengikuti rujukan Indonesia (Kusumadewi dkk., 2006) dan dapat diganti lewat enum, misalnya `new WeightedProduct(CostHandling::NormalizedRatio)`.
+- **Pembobotan**: `Direct` (bawaan; desimal, persen, atau skala 1–5, otomatis dinormalisasi), `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic`. Hibrida cukup `->weightedBy(new AhpPairwise($matriks))`.
 - **Konversi nilai**: `RangeScale` dan `CategoricalScale` pada kriteria; nilai yang tidak terpetakan melempar `UnmappedValue` yang menyebut alternatif dan kriterianya.
 - **`roundEachStep(n)`**: pembulatan tiap langkah diteruskan ke langkah berikutnya, agar hasil sama dengan hitungan manual.
 - **AHP**: bawaan *normalisasi kolom + rata-rata baris*; `AhpMethod::Eigenvector` tersedia. CR > 0,1 melempar `InconsistentPairwise` kecuali `->allowInconsistent()`.
 - **Bahasa jejak**: `Patih::locale('en')` atau `new MarkdownExporter('en')`; bawaan Indonesia.
+- **Keputusan kelompok**: `GroupAggregation::pairwise()` (AIJ) dan `::ratings()` (rata-rata aritmetik/geometrik).
+- **ELECTRE I** menghasilkan urutan parsial: `scores()` bernilai `null`, gunakan `$result->outranking()` untuk relasi dan kernel.
 - **Input**: `ArrayAdapter`, `CsvAdapter`.
 
 Contoh lengkap: [`examples/`](examples). Pengembangan: `composer test`, `composer analyse`, `composer cs`.
@@ -69,11 +71,12 @@ Patih::locale('en');                                      // trace labels (defau
 echo (new MarkdownExporter())->export($result->trace());
 ```
 
-- **Methods:** `saw`, `wp`, `topsis`, `ahp`; variants follow Kusumadewi et al. (2006) by default and are selectable via enums.
-- **Weighting:** `Direct`, `Roc`, `RankSum`, `AhpPairwise` (any positive weights are auto-normalized to sum 1).
+- **Methods:** `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`; variants follow Kusumadewi et al. (2006) by default and are selectable via enums.
+- **Weighting:** `Direct`, `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic` (any positive weights are auto-normalized to sum 1).
 - **Scales:** convert raw values (ranges, categories) before calculation; conversions appear in the trace.
 - **AHP:** column-mean (default) or eigenvector priorities; CR > 0.1 throws unless `allowInconsistent()`.
-- **Ranking:** standard competition ranking (1, 2, 2, 4) with ties flagged.
+- **Ranking:** standard competition ranking (1, 2, 2, 4) with ties flagged. ELECTRE I returns a partial order (`scores()` is `null`; see `$result->outranking()` for the relation and kernel).
+- **Group decisions:** `GroupAggregation::pairwise()` (AIJ geometric mean) and `::ratings()` (arithmetic or geometric mean).
 - **Exports:** Markdown, HTML (class hooks, no bundled CSS), LaTeX (`booktabs`), JSON.
 - **Extending:** `MethodRegistry::register('name', fn (array $options) => new MyMethod())`.
 

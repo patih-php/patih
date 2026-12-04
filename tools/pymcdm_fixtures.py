@@ -64,4 +64,130 @@ s = np.prod(matrix ** exponents, axis=1)
 out["wp_s"] = s.tolist()
 out["wp_v"] = (s / s.sum()).tolist()
 
+# ---------------------------------------------------------------- 0.2: second, non-degenerate matrix
+from pymcdm.methods import MOORA, PROMETHEE_II, VIKOR
+from pymcdm.weights import critic_weights, entropy_weights
+
+rng = np.random.default_rng(42)
+m2 = np.round(rng.uniform(10, 100, size=(6, 4)), 2)
+w2 = np.array([0.35, 0.25, 0.25, 0.15])
+t2 = np.array([1, -1, 1, -1])
+cost2 = t2 == -1
+n2 = m2.shape[0]
+set2 = {"matrix": m2.tolist(), "weights": w2.tolist(), "types": t2.tolist()}
+
+# MOORA ratio system (pymcdm == textbook, asserted)
+r2 = m2 / np.sqrt((m2 ** 2).sum(axis=0))
+moora = ((r2 * w2) * np.where(cost2, -1, 1)).sum(axis=1)
+assert np.allclose(moora, MOORA()(m2, w2, t2))
+set2["moora"] = moora.tolist()
+
+# VIKOR v=0.5 and v=0.25
+f_best = np.where(cost2, m2.min(axis=0), m2.max(axis=0))
+f_worst = np.where(cost2, m2.max(axis=0), m2.min(axis=0))
+reg = (f_best - m2) / (f_best - f_worst)
+s_ = (w2 * reg).sum(axis=1)
+r_ = (w2 * reg).max(axis=1)
+
+
+def vikor_q(v):
+    return v * (s_ - s_.min()) / (s_.max() - s_.min()) + (1 - v) * (r_ - r_.min()) / (r_.max() - r_.min())
+
+
+assert np.allclose(vikor_q(0.5), VIKOR(v=0.5)(m2, w2, t2))
+assert np.allclose(vikor_q(0.25), VIKOR(v=0.25)(m2, w2, t2))
+set2["vikor"] = {"s": s_.tolist(), "r": r_.tolist(), "q_0_5": vikor_q(0.5).tolist(), "q_0_25": vikor_q(0.25).tolist()}
+
+
+# PROMETHEE II with every preference function (pymcdm == textbook, asserted)
+def pref(name, d, p=None, q=None):
+    if name == "usual":
+        return (d > 0) * 1.0
+    if name == "ushape":
+        return (d > q) * 1.0
+    if name == "vshape":
+        return np.clip(d / p, 0, 1)
+    if name == "level":
+        return np.where(d <= q, 0.0, np.where(d <= p, 0.5, 1.0))
+    if name == "linear":
+        return np.clip((d - q) / (p - q), 0, 1)
+    if name == "gaussian":
+        return np.where(d <= 0, 0.0, 1 - np.exp(-(d ** 2) / (2 * q ** 2)))
+
+
+def promethee(name, p=None, q=None):
+    pi = np.zeros((n2, n2))
+    for a in range(n2):
+        for b in range(n2):
+            d = np.where(cost2, m2[b] - m2[a], m2[a] - m2[b])
+            pi[a, b] = sum(w2[j] * pref(name, d[j], None if p is None else p[j], None if q is None else q[j]) for j in range(4))
+    return (pi.sum(axis=1) - pi.sum(axis=0)) / (n2 - 1)
+
+
+P = np.array([40.0, 40.0, 40.0, 40.0])
+Q = np.array([5.0, 5.0, 5.0, 5.0])
+S = np.array([20.0, 20.0, 20.0, 20.0])
+prom = {
+    "usual": (promethee("usual"), PROMETHEE_II("usual")(m2, w2, t2)),
+    "ushape": (promethee("ushape", q=Q), PROMETHEE_II("ushape", q=Q)(m2, w2, t2)),
+    "vshape": (promethee("vshape", p=P), PROMETHEE_II("vshape", p=P)(m2, w2, t2)),
+    "level": (promethee("level", p=P, q=Q), PROMETHEE_II("level", p=P, q=Q)(m2, w2, t2)),
+    "linear": (promethee("linear", p=P, q=Q), PROMETHEE_II("vshape_2", p=P, q=Q)(m2, w2, t2)),
+    # pymcdm has no Gaussian preference function: numpy reference only
+    "gaussian": (promethee("gaussian", q=S),) * 2,
+}
+for name, (mine, theirs) in prom.items():
+    assert np.allclose(mine, theirs), name
+set2["promethee"] = {name: mine.tolist() for name, (mine, _) in prom.items()}
+set2["promethee_params"] = {"p": P.tolist(), "q": Q.tolist(), "gaussian_s": S.tolist()}
+
+# Entropy (pymcdm == textbook, asserted)
+pr = m2 / m2.sum(axis=0)
+ent = -(pr * np.log(pr)).sum(axis=0) / np.log(n2)
+div = 1 - ent
+assert np.allclose(div / div.sum(), entropy_weights(m2))
+set2["entropy"] = (div / div.sum()).tolist()
+
+
+# CRITIC: typed reference (min-max honours cost); pymcdm ignores types, so it is compared on all-benefit data
+def critic(matrix, cost):
+    nm = np.column_stack([nz.minmax_normalization(matrix[:, j], cost=bool(cost[j])) for j in range(matrix.shape[1])])
+    c = (nm.std(axis=0, ddof=1) * (1 - np.corrcoef(nm.T)).sum(axis=0))
+    return c / c.sum()
+
+
+assert np.allclose(critic(m2, np.zeros(4, dtype=bool)), critic_weights(m2))
+set2["critic_benefit_only"] = critic(m2, np.zeros(4, dtype=bool)).tolist()
+set2["critic_mixed"] = critic(m2, cost2).tolist()
+
+# ELECTRE I (numpy reference; pymcdm has no ELECTRE). Vector normalisation, weighted matrix,
+# concordance = sum of weights, discordance = max weighted gap in discordant criteria / max weighted gap overall,
+# thresholds = mean of off-diagonal entries.
+v2 = r2 * w2
+c_idx = np.zeros((n2, n2))
+d_idx = np.zeros((n2, n2))
+for k in range(n2):
+    for l in range(n2):
+        if k == l:
+            continue
+        concordant = np.where(cost2, v2[k] <= v2[l], v2[k] >= v2[l])
+        c_idx[k, l] = w2[concordant].sum()
+        gaps = np.abs(v2[k] - v2[l])
+        disc = ~concordant
+        d_idx[k, l] = gaps[disc].max() / gaps.max() if disc.any() else 0.0
+off = ~np.eye(n2, dtype=bool)
+c_bar, d_bar = c_idx[off].mean(), d_idx[off].mean()
+# 1e-12 tolerance: thresholds are float means, and values sitting exactly on them must not flip with summation order
+EPS = 1e-12
+f_mat = (c_idx >= c_bar - EPS) & off
+g_mat = (d_idx <= d_bar + EPS) & off
+e_mat = f_mat & g_mat
+kernel = [i for i in range(n2) if not e_mat[:, i].any()]
+set2["electre"] = {
+    "concordance": c_idx.tolist(), "discordance": d_idx.tolist(),
+    "c_threshold": float(c_bar), "d_threshold": float(d_bar),
+    "outranks": e_mat.astype(int).tolist(), "kernel": kernel,
+}
+out["set2"] = set2
+
 print(json.dumps(out, indent=2))

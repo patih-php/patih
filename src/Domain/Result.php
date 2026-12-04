@@ -13,6 +13,7 @@ final readonly class Result
         private ?array $scores,
         private Ranking $ranking,
         private Trace $trace,
+        private ?Outranking $outranking = null,
     ) {}
 
     /** @return array<string, float>|null */
@@ -29,6 +30,12 @@ final readonly class Result
     public function trace(): Trace
     {
         return $this->trace;
+    }
+
+    /** Dominance relation and kernel; only set by outranking methods such as ELECTRE I. */
+    public function outranking(): ?Outranking
+    {
+        return $this->outranking;
     }
 
     public function isCompleteRanking(): bool

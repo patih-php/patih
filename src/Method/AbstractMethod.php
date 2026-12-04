@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patih\Method;
 
+use LogicException;
 use Patih\Domain\Criterion;
 use Patih\Domain\DecisionMatrix;
 use Patih\Domain\NumericMatrix;
@@ -67,9 +68,19 @@ abstract class AbstractMethod implements Method
 
         $numeric = $this->convert($matrix, $trace);
         $weights = $this->resolveWeights($matrix, $numeric, $trace);
-        $scores = $this->aggregate($matrix, $numeric, $weights, $trace);
 
+        return $this->conclude($matrix, $numeric, $weights, $trace);
+    }
+
+    /**
+     * Final stage. The default scores every alternative with aggregate() and ranks by score;
+     * methods that produce no scores (ELECTRE I) override this instead.
+     */
+    protected function conclude(DecisionMatrix $matrix, NumericMatrix $numeric, Weights $weights, TraceRecorder $trace): Result
+    {
+        $scores = $this->aggregate($matrix, $numeric, $weights, $trace);
         $ranking = Ranking::fromScores($scores, $this->higherIsBetter());
+
         $rows = [];
         foreach ($scores as $code => $score) {
             $rows[$code] = [$score, $ranking->rankOf($code)];
@@ -82,12 +93,14 @@ abstract class AbstractMethod implements Method
     /**
      * @return array<string, float> score by alternative code
      */
-    abstract protected function aggregate(
+    protected function aggregate(
         DecisionMatrix $matrix,
         NumericMatrix $numeric,
         Weights $weights,
         TraceRecorder $trace,
-    ): array;
+    ): array {
+        throw new LogicException(static::class . ' does not produce scores; it overrides conclude().');
+    }
 
     protected function higherIsBetter(): bool
     {

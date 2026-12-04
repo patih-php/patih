@@ -30,7 +30,7 @@ final class DecisionMatrixBuilder
     }
 
     /**
-     * @param array<string, int|float|string>|list<int|float|string> $values keyed by criterion code, or positional in criterion order
+     * @param array<int|string, int|float|string> $values keyed by criterion code, or a positional list in criterion order
      */
     public function alternative(string $code, array $values, string $name = ''): self
     {
