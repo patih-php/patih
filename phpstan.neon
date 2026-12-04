@@ -1,0 +1,7 @@
+parameters:
+    level: max
+    # Public constructors validate their input at runtime even where PHPDoc already promises it.
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src
+        - tests

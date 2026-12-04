@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use Patih in research, please cite it as below."
+title: "Patih: a traceable multi-criteria decision support library for PHP"
+type: software
+license: MIT
+repository-code: "https://github.com/patih/patih"
+authors:
+  - name: "Patih contributors"

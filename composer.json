@@ -1,0 +1,32 @@
+{
+    "name": "patih/patih",
+    "description": "Framework-agnostic decision support (SPK/MCDM) library for PHP with traceable calculation steps.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["mcdm", "mcda", "dss", "spk", "saw", "wp", "topsis", "ahp", "decision-support"],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "pestphp/pest": "^3.0",
+        "phpstan/phpstan": "^2.0"
+    },
+    "autoload": {
+        "psr-4": { "Patih\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Patih\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "pest",
+        "analyse": "phpstan analyse",
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": { "pestphp/pest-plugin": true }
+    },
+    "minimum-stability": "stable"
+}
