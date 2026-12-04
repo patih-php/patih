@@ -24,8 +24,8 @@ use Patih\Trace\Export\MarkdownExporter;
 use Patih\Trace\Trace;
 
 const LOCALES = ['id', 'en'];
-const PRELUDE = 'use Patih\Patih; use Patih\Method\{Ahp, CostHandling, ElectreI, Moora, Preference, PrometheeII, Saw, Topsis, Vikor, WeightedProduct};'
-    . ' use Patih\Weighting\{AhpMethod, AhpPairwise, Critic, Direct, Entropy, RankSum, Roc}; use Patih\Normalization\{Linear, MinMax, Sum, Vector, Max}; ';
+const PRELUDE = 'use Patih\Patih; use Patih\Method\{Ahp, CostHandling, ElectreI, FuzzyAhp, FuzzyTopsis, Moora, Preference, PrometheeII, Saw, Topsis, Vikor, WeightedProduct};'
+    . ' use Patih\Weighting\{AhpMethod, AhpPairwise, Critic, Direct, Entropy, FuzzyAhpMethod, FuzzyAhpPairwise, RankSum, Roc}; use Patih\Fuzzy\{LinguisticScale, TriangularFuzzyNumber}; use Patih\Normalization\{Linear, MinMax, Sum, Vector, Max}; ';
 
 /** @var array{methods: array<string, array<string, mixed>>, weightings: array<string, array<string, mixed>>} $content */
 $content = require __DIR__ . '/docs/content.php';
@@ -52,6 +52,34 @@ function ahpAlternatives(): DecisionMatrix
         ->alternative('A2', [0, 0])
         ->alternative('A3', [0, 0])
         ->build();
+}
+
+/** Linguistic ratings of the supplier example; terms follow the locale of the page. */
+function linguisticSuppliers(string $locale): DecisionMatrix
+{
+    $terms = $locale === 'id'
+        ? [['Tinggi', 'Tinggi', 'Sedang'], ['Sedang', 'Sedang', 'Tinggi'], ['Sangat Tinggi', 'Sangat Tinggi', 'Tinggi'], ['Tinggi', 'Sedang', 'Sangat Tinggi']]
+        : [['High', 'High', 'Medium'], ['Medium', 'Medium', 'High'], ['Very High', 'Very High', 'High'], ['High', 'Medium', 'Very High']];
+
+    return Patih::matrix()
+        ->criterion('C1', 'Harga', CriterionType::Cost)
+        ->criterion('C2', 'Kualitas', CriterionType::Benefit)
+        ->criterion('C3', 'Layanan', CriterionType::Benefit)
+        ->alternative('A1', $terms[0], 'Supplier A')
+        ->alternative('A2', $terms[1], 'Supplier B')
+        ->alternative('A3', $terms[2], 'Supplier C')
+        ->alternative('A4', $terms[3], 'Supplier D')
+        ->build();
+}
+
+function linguisticMatrixCode(string $locale): string
+{
+    $t = $locale === 'id'
+        ? [["'Tinggi', 'Tinggi', 'Sedang'"], ["'Sedang', 'Sedang', 'Tinggi'"], ["'Sangat Tinggi', 'Sangat Tinggi', 'Tinggi'"], ["'Tinggi', 'Sedang', 'Sangat Tinggi'"]]
+        : [["'High', 'High', 'Medium'"], ["'Medium', 'Medium', 'High'"], ["'Very High', 'Very High', 'High'"], ["'High', 'Medium', 'Very High'"]];
+
+    return "\$matrix = Patih::matrix()\n    ->criterion('C1', 'Harga', CriterionType::Cost)       // cost: lower is better\n    ->criterion('C2', 'Kualitas', CriterionType::Benefit)\n    ->criterion('C3', 'Layanan', CriterionType::Benefit)\n"
+        . "    ->alternative('A1', [{$t[0][0]}], 'Supplier A')\n    ->alternative('A2', [{$t[1][0]}], 'Supplier B')\n    ->alternative('A3', [{$t[2][0]}], 'Supplier C')\n    ->alternative('A4', [{$t[3][0]}], 'Supplier D')\n    ->build();";
 }
 
 /** Executes a documentation snippet (trusted, from tools/docs/content.php) and returns its Result. */
@@ -141,17 +169,62 @@ $matrix = Patih::matrix()
     ->build();
 PHP;
 
+/** Chang vs Buckley on a perfectly consistent matrix: Chang gives the least important criterion weight 0. */
+function chang_section(string $locale): string
+{
+    $id = $locale === 'id';
+    $placeholder = Patih::matrix()
+        ->criterion('C1', 'a', CriterionType::Benefit)
+        ->criterion('C2', 'b', CriterionType::Benefit)
+        ->criterion('C3', 'c', CriterionType::Benefit)
+        ->alternative('A1', [1, 1, 1])
+        ->alternative('A2', [1, 1, 1])
+        ->build();
+    $weights = static function (string $variant) use ($placeholder): array {
+        $result = execute("Patih::method('saw')->weightedBy(new FuzzyAhpPairwise([[1, 2, 4], [null, 1, 2], [null, null, 1]], FuzzyAhpMethod::$variant))->roundEachStep(4)->evaluate(\$matrix)", $placeholder);
+        $rows = [];
+        foreach (array_filter($result->trace()->steps, static fn ($s) => $s->key === 'weights.normalized') as $step) {
+            $rows = $step->rows;
+        }
+
+        return array_map(static fn (array $r): float => (float) $r[1], $rows);
+    };
+    $chang = $weights('Chang');
+    $buckley = $weights('Buckley');
+    $consistent = array_values(array_filter(
+        execute("Patih::method('saw')->weightedBy(new FuzzyAhpPairwise([[1, 2, 4], [null, 1, 2], [null, null, 1]]))->roundEachStep(4)->evaluate(\$matrix)", $placeholder)->trace()->steps,
+        static fn ($s) => $s->key === 'fahp.consistency',
+    ))[0]->meta['meta.cr'];
+
+    $out = '### ' . ($id ? 'Bobot 0 pada metode Chang' : 'Zero weights in Chang\'s method') . "\n\n";
+    $out .= $id
+        ? 'Matriks kriteria berikut konsisten sempurna (CR = ' . $consistent . '), tetapi Chang memberi kriteria ketiga bobot 0 sehingga kriteria itu praktis hilang dari perhitungan; Buckley tetap memberi bobot positif.'
+        : 'The following criteria matrix is perfectly consistent (CR = ' . $consistent . '), yet Chang gives the third criterion weight 0, so it drops out of the calculation entirely; Buckley keeps a positive weight.';
+    $out .= "\n\n```php\n\$pairwise = [[1, 2, 4], [null, 1, 2], [null, null, 1]];\n\nnew FuzzyAhpPairwise(\$pairwise);                              // Chang (default)\nnew FuzzyAhpPairwise(\$pairwise, FuzzyAhpMethod::Buckley);\n```\n\n";
+    $out .= '| ' . ($id ? 'Kriteria' : 'Criterion') . " | Chang | Buckley |\n|---|---|---|\n";
+    foreach ($chang as $code => $w) {
+        $out .= "| $code | " . number_format($w, 4, '.', '') . ' | ' . number_format($buckley[$code], 4, '.', '') . " |\n";
+    }
+
+    return $out;
+}
+
 echo "Generating docs\n";
 
 // ------------------------------------------------------------------ method pages
 foreach ($content['methods'] as $key => $m) {
-    $isAhp = ($m['matrix'] ?? null) === 'ahp';
-    $matrix = $isAhp ? ahpAlternatives() : suppliers();
-    $runCode = isset($m['run']) ? sprintf($m['run'], $m['code']) : $m['code'];
-    $result = execute($runCode, $matrix);
-
     foreach (LOCALES as $locale) {
         $id = $locale === 'id';
+        $kind = $m['matrix'] ?? 'suppliers';
+        $matrix = match ($kind) {
+            'ahp' => ahpAlternatives(),
+            'linguistic' => linguisticSuppliers($locale),
+            default => suppliers(),
+        };
+        $code = is_array($m['code']) ? $m['code'][$locale] : $m['code'];
+        $runCode = isset($m['run']) ? sprintf($m['run'], $code) : $code;
+        $result = execute($runCode, $matrix);
+
         $page = '# ' . t($m['title'], $locale) . "\n\n" . t($m['summary'], $locale) . "\n\n";
         $page .= '## ' . ($id ? 'Rumus' : 'Formula') . "\n\n```text\n" . $m['formula'] . "\n```\n\n";
         $page .= '## ' . ($id ? 'Rujukan' : 'Reference') . "\n\n" . implode("\n\n", explode("\n", $m['ref'])) . "\n\n";
@@ -160,14 +233,24 @@ foreach ($content['methods'] as $key => $m) {
             $page .= "- $note\n";
         }
         $page .= "\n## " . ($id ? 'Contoh' : 'Example') . "\n\n";
-        $page .= $isAhp
-            ? ($id ? 'Tiga alternatif dibandingkan berpasangan pada dua kriteria.' : 'Three alternatives compared pairwise on two criteria.')
-            : ($id ? 'Memakai `$matrix` dari [Memulai](/guide/getting-started).' : 'Uses the `$matrix` from [Getting started](/en/guide/getting-started).');
-        $page .= "\n\n```php\n" . ($isAhp ? AHP_MATRIX_CODE . "\n\n" : '') . '$result = ' . $runCode . ";\n```\n\n";
+        $page .= match ($kind) {
+            'ahp' => $id ? 'Tiga alternatif dibandingkan berpasangan pada dua kriteria.' : 'Three alternatives compared pairwise on two criteria.',
+            'linguistic' => $id ? 'Empat supplier dinilai secara linguistik pada tiga kriteria; harga adalah *cost*.' : 'Four suppliers rated linguistically on three criteria; price is a *cost*.',
+            default => $id ? 'Memakai `$matrix` dari [Memulai](/guide/getting-started).' : 'Uses the `$matrix` from [Getting started](/en/guide/getting-started).',
+        };
+        $setup = match ($kind) {
+            'ahp' => AHP_MATRIX_CODE . "\n\n",
+            'linguistic' => linguisticMatrixCode($locale) . "\n\n",
+            default => '',
+        };
+        $page .= "\n\n```php\n" . $setup . '$result = ' . $runCode . ";\n```\n\n";
         $page .= outcome($result, $matrix, $locale) . "\n";
         $page .= '<details><summary>' . steps($locale) . "</summary>\n" . trace($result, $locale) . "\n</details>\n";
         if ($key === 'electre') {
             $page .= "\n```php\n\$result->scores();                       // null\n\$result->isCompleteRanking();           // false\n\$result->outranking()->kernel;          // ['A1', ...]\n\$result->outranking()->outranks('A1', 'A2');\n```\n";
+        }
+        if ($key === 'fuzzy-ahp') {
+            $page .= "\n" . chang_section($locale);
         }
         write(($id ? '' : 'en/') . "methods/$key.md", str_replace('(/guide/', $id ? '(/guide/' : '(/en/guide/', $page));
     }
@@ -185,7 +268,7 @@ foreach (LOCALES as $locale) {
     $page .= $id ? "Bobot dinormalisasi otomatis (langkah *Normalisasi Bobot* di trace), sehingga desimal, persen, dan skala 1–5 sama-sama diterima.\n\n" : "Weights are auto-normalized (the *Weight Normalization* step in the trace), so decimals, percentages and 1–5 scales are all accepted.\n\n";
     foreach ($content['weightings'] as $w) {
         $page .= '## `' . $w['name'] . "`\n\n" . t($w['text'], $locale) . "\n\n";
-        if ($w['formula'] !== 'see the AHP page') {
+        if (!str_starts_with($w['formula'], 'see the')) {
             $page .= "```text\n" . $w['formula'] . "\n```\n\n";
         }
         if ($w['ref'] !== '') {
@@ -285,7 +368,7 @@ foreach (LOCALES as $locale) {
 
     $home = "---\nlayout: home\nhero:\n  name: Patih\n  text: " . ($id ? 'Pustaka SPK untuk PHP' : 'Decision support for PHP') . "\n  tagline: " . ($id ? 'Metode SPK/MCDM yang standar, langkah perhitungan tercatat otomatis.' : 'Standardized SPK/MCDM methods with every calculation step recorded.') . "\n  actions:\n    - theme: brand\n      text: " . ($id ? 'Memulai' : 'Get started') . "\n      link: $prefix/guide/getting-started\n    - theme: alt\n      text: GitHub\n      link: https://github.com/patih/patih\nfeatures:\n";
     $features = [
-        ['id' => ['8 metode', 'SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, dengan varian yang mengikuti rujukan Indonesia.'], 'en' => ['8 methods', 'SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, with variants that follow the Indonesian references.']],
+        ['id' => ['10 metode', 'SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP, Fuzzy TOPSIS, dengan varian yang mengikuti rujukan Indonesia.'], 'en' => ['10 methods', 'SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP, Fuzzy TOPSIS, with variants that follow the Indonesian references.']],
         ['id' => ['Langkah perhitungan', 'Setiap tabel antara tercatat dan dapat diekspor ke Markdown, HTML, LaTeX, atau JSON, dalam bahasa Indonesia atau Inggris.'], 'en' => ['Calculation steps', 'Every intermediate table is recorded and exportable to Markdown, HTML, LaTeX or JSON, in Indonesian or English.']],
         ['id' => ['Komposisi', 'Pasangkan pembobotan (AHP, Entropy, CRITIC, ROC...) dengan metode apa pun, dan konversi nilai mentah lewat Scale.'], 'en' => ['Composable', 'Pair any weighting (AHP, Entropy, CRITIC, ROC...) with any method, and convert raw values with Scale.']],
         ['id' => ['Teruji', 'Dicocokkan dengan pymcdm dan contoh hitungan manual; PHPStan level max.'], 'en' => ['Tested', 'Cross-checked against pymcdm and hand-computed examples; PHPStan max level.']],

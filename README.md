@@ -4,7 +4,7 @@
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
-Status: **0.2**. Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I. Roadmap: 0.3 fuzzy AHP / TOPSIS · 1.0 stable API. Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
+Status: **0.3**. Methods: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP (Chang / Buckley), Fuzzy TOPSIS (Chen). Roadmap: 1.0 stable API. Docs: `docs/` (VitePress, Indonesian + English; `composer docs` regenerates the method pages by running every example).
 
 ---
 
@@ -39,7 +39,7 @@ echo (new MarkdownExporter())->export($result->trace());   // juga HtmlTableExpo
 
 Poin penting:
 
-- **Metode**: `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`. Varian mengikuti rujukan Indonesia (Kusumadewi dkk., 2006) dan dapat diganti lewat enum, misalnya `new WeightedProduct(CostHandling::NormalizedRatio)`.
+- **Metode**: `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`, `fuzzy-ahp`, `fuzzy-topsis`. Varian mengikuti rujukan Indonesia (Kusumadewi dkk., 2006) dan dapat diganti lewat enum, misalnya `new WeightedProduct(CostHandling::NormalizedRatio)`.
 - **Pembobotan**: `Direct` (bawaan; desimal, persen, atau skala 1–5, otomatis dinormalisasi), `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic`. Hibrida cukup `->weightedBy(new AhpPairwise($matriks))`.
 - **Konversi nilai**: `RangeScale` dan `CategoricalScale` pada kriteria; nilai yang tidak terpetakan melempar `UnmappedValue` yang menyebut alternatif dan kriterianya.
 - **`roundEachStep(n)`**: pembulatan tiap langkah diteruskan ke langkah berikutnya, agar hasil sama dengan hitungan manual.
@@ -71,7 +71,7 @@ Patih::locale('en');                                      // trace labels (defau
 echo (new MarkdownExporter())->export($result->trace());
 ```
 
-- **Methods:** `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`; variants follow Kusumadewi et al. (2006) by default and are selectable via enums.
+- **Methods:** `saw`, `wp`, `topsis`, `ahp`, `moora`, `vikor`, `promethee`, `electre`, `fuzzy-ahp`, `fuzzy-topsis`; variants follow Kusumadewi et al. (2006) by default and are selectable via enums.
 - **Weighting:** `Direct`, `Roc`, `RankSum`, `AhpPairwise`, `Entropy`, `Critic` (any positive weights are auto-normalized to sum 1).
 - **Scales:** convert raw values (ranges, categories) before calculation; conversions appear in the trace.
 - **AHP:** column-mean (default) or eigenvector priorities; CR > 0.1 throws unless `allowInconsistent()`.

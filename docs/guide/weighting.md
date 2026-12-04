@@ -44,6 +44,12 @@ Bobot dari matriks perbandingan berpasangan antar kriteria, lengkap dengan uji k
 
 Rujukan: Saaty, T.L. (1980). The Analytic Hierarchy Process. McGraw-Hill.
 
+## `FuzzyAhpPairwise`
+
+Bobot dari matriks perbandingan berpasangan fuzzy (Chang atau Buckley); bobot fuzzy didefuzzifikasi dan dinormalisasi menjadi bobot tegas, sehingga dapat dipasangkan dengan metode apa pun. `new FuzzyAhpPairwise($matriks, FuzzyAhpMethod::Buckley)`.
+
+Rujukan: Chang, D.-Y. (1996). Applications of the extent analysis method on fuzzy AHP. European Journal of Operational Research, 95(3).
+
 ## `Entropy`
 
 Bobot objektif dari data: kriteria yang nilainya lebih bervariasi mendapat bobot lebih besar. Butuh minimal 2 alternatif dan nilai tidak negatif; jenis kriteria tidak berpengaruh.

@@ -1,9 +1,10 @@
 import { defineConfig } from 'vitepress'
 
-const methods = ['saw', 'wp', 'topsis', 'ahp', 'moora', 'vikor', 'promethee', 'electre']
+const methods = ['saw', 'wp', 'topsis', 'ahp', 'moora', 'vikor', 'promethee', 'electre', 'fuzzy-ahp', 'fuzzy-topsis']
 const names: Record<string, string> = {
   saw: 'SAW', wp: 'WP', topsis: 'TOPSIS', ahp: 'AHP', moora: 'MOORA',
   vikor: 'VIKOR', promethee: 'PROMETHEE II', electre: 'ELECTRE I',
+  'fuzzy-ahp': 'Fuzzy AHP', 'fuzzy-topsis': 'Fuzzy TOPSIS',
 }
 
 function sidebar(prefix: string, id: boolean) {

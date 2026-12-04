@@ -40,8 +40,8 @@ function fixtureMatrix(): DecisionMatrix
 }
 
 /**
- * @param array<string, float> $actual
- * @param array<int, float>    $expected
+ * @param array<int|string, int|float|string> $actual
+ * @param array<int, float>                   $expected
  */
 function expectScores(array $actual, array $expected, float $tolerance = 1e-9): void
 {
@@ -106,4 +106,38 @@ function stepOf(\Patih\Domain\Result $result, string $key): \Patih\Trace\Step
         }
     }
     throw new RuntimeException("No trace step \"$key\".");
+}
+
+/**
+ * Fuzzy references (0.3).
+ *
+ * @return array{
+ *     ahp_upper: list<list<int|null>>, ahp_chang: list<float>, ahp_chang_d: list<float>, ahp_chang_synthetic: list<list<float>>,
+ *     ahp_buckley: list<float>, ahp_buckley_geometric: list<list<float>>, ahp_buckley_fuzzy: list<list<float>>,
+ *     ahp_modal_consistency: array{lambda_max: float, ci: float, cr: float},
+ *     ahp_zero_upper: list<list<int|null>>, ahp_zero_chang: list<float>, ahp_zero_d: list<float>,
+ *     ahp_two_upper: list<list<int|null>>, ahp_two_chang: list<float>, ahp_two_buckley: list<float>,
+ *     topsis: array{terms: list<list<string>>, weight_terms: list<string>, types: list<string>, cc: list<float>, d_star: list<float>, d_minus: list<float>, cc_crisp_weights: list<float>, ratings_table: array<string, list<float>>, importance_table: array<string, list<float>>}
+ * }
+ */
+function set3Fixture(): array
+{
+    /** @var array{set3: array{ahp_upper: list<list<int|null>>, ahp_chang: list<float>, ahp_chang_d: list<float>, ahp_chang_synthetic: list<list<float>>, ahp_buckley: list<float>, ahp_buckley_geometric: list<list<float>>, ahp_buckley_fuzzy: list<list<float>>, ahp_modal_consistency: array{lambda_max: float, ci: float, cr: float}, ahp_zero_upper: list<list<int|null>>, ahp_zero_chang: list<float>, ahp_zero_d: list<float>, ahp_two_upper: list<list<int|null>>, ahp_two_chang: list<float>, ahp_two_buckley: list<float>, topsis: array{terms: list<list<string>>, weight_terms: list<string>, types: list<string>, cc: list<float>, d_star: list<float>, d_minus: list<float>, cc_crisp_weights: list<float>, ratings_table: array<string, list<float>>, importance_table: array<string, list<float>>}}} $data */
+    $data = json_decode((string) file_get_contents(__DIR__ . '/Fixtures/pymcdm.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    return $data['set3'];
+}
+
+/** Criteria C1..Cn (alternatives A1..Am) holding placeholder ones: for methods that judge alternatives pairwise, or to host a weighting strategy. */
+function pairwiseOnlyMatrix(int $criteria, int $alternatives): DecisionMatrix
+{
+    $builder = new DecisionMatrixBuilder();
+    for ($c = 1; $c <= $criteria; $c++) {
+        $builder->criterion("C$c", "Criterion $c", CriterionType::Benefit);
+    }
+    for ($a = 1; $a <= $alternatives; $a++) {
+        $builder->alternative("A$a", array_fill(0, $criteria, 1));
+    }
+
+    return $builder->build();
 }

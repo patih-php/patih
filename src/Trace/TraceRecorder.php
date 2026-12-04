@@ -43,6 +43,12 @@ final class TraceRecorder
         $this->record(new Step($key, $matrix->criteria, $matrix->rows(), [], $subject));
     }
 
+    /** A fresh recorder with the same rounding policy, for sub-computations whose steps are selectively re-recorded. */
+    public function fork(): self
+    {
+        return new self($this->rounding);
+    }
+
     public function trace(): Trace
     {
         return new Trace($this->steps, $this->rounding->describe());

@@ -113,14 +113,7 @@ abstract class AbstractMethod implements Method
         $criteriaCodes = array_map(static fn(Criterion $c): string => $c->code, $matrix->criteria);
         $alternativeCodes = array_map(static fn($a): string => $a->code, $matrix->alternatives);
 
-        $trace->record(new Step(
-            'matrix.raw',
-            $criteriaCodes,
-            array_map(
-                static fn($a): array => array_map(static fn(string $c): int|float|string => $matrix->value($a->code, $c), $criteriaCodes),
-                array_column(array_map(static fn($a): array => ['k' => $a->code, 'a' => $a], $matrix->alternatives), 'a', 'k'),
-            ),
-        ));
+        $this->recordRawMatrix($matrix, $trace);
 
         $cells = [];
         $converted = false;
@@ -153,6 +146,20 @@ abstract class AbstractMethod implements Method
         }
 
         return $numeric;
+    }
+
+    /** Records the decision matrix exactly as the user gave it. */
+    protected function recordRawMatrix(DecisionMatrix $matrix, TraceRecorder $trace): void
+    {
+        $criteriaCodes = array_map(static fn(Criterion $c): string => $c->code, $matrix->criteria);
+        $rows = [];
+        foreach ($matrix->alternatives as $alternative) {
+            $rows[$alternative->code] = array_map(
+                static fn(string $c): int|float|string => $matrix->value($alternative->code, $c),
+                $criteriaCodes,
+            );
+        }
+        $trace->record(new Step('matrix.raw', $criteriaCodes, $rows));
     }
 
     protected function resolveWeights(DecisionMatrix $matrix, NumericMatrix $numeric, TraceRecorder $trace): Weights

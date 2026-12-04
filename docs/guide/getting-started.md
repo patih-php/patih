@@ -52,6 +52,8 @@ $result->ranking()->ranks; // ['A1' => 4, ...]; ties: 1, 2, 2, 4
 | `vikor` | [VIKOR](/methods/vikor) |
 | `promethee` | [PROMETHEE II](/methods/promethee) |
 | `electre` | [ELECTRE I](/methods/electre) |
+| `fuzzy-ahp` | [Fuzzy AHP](/methods/fuzzy-ahp) |
+| `fuzzy-topsis` | [Fuzzy TOPSIS](/methods/fuzzy-topsis) |
 
 Gunakan `Patih::method('topsis')` atau langsung `new Topsis()`. Metode kustom: `MethodRegistry::register('nama', fn (array $options) => new MyMethod())`.
 

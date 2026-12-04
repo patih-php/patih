@@ -133,6 +133,43 @@ return [
             ],
             'code' => "Patih::method('electre')->roundEachStep(4)->evaluate(\$matrix)",
         ],
+        'fuzzy-ahp' => [
+            'name' => 'Fuzzy AHP',
+            'title' => ['id' => 'Fuzzy AHP', 'en' => 'Fuzzy AHP'],
+            'summary' => [
+                'id' => 'AHP dengan penilaian fuzzy segitiga (l, m, u) untuk menangkap ketidakpastian penilaian. Bobot dihitung dengan extent analysis Chang (bawaan) atau rata-rata geometrik Buckley.',
+                'en' => 'AHP with triangular fuzzy judgments (l, m, u) to capture the vagueness of the judgments. Weights come from Chang\'s extent analysis (default) or Buckley\'s fuzzy geometric mean.',
+            ],
+            'formula' => "Chang (1996):\n  S_i = (Σ_j M_ij) ⊗ (Σ_i Σ_j M_ij)^-1\n  V(S_2 ≥ S_1) = 1                              if m_2 ≥ m_1\n               = 0                              if l_1 ≥ u_2\n               = (l_1 − u_2) / ((m_2 − u_2) − (m_1 − l_1))   otherwise\n  d'(A_i) = min_k V(S_i ≥ S_k),   w_i = d'(A_i) / Σ d'\nBuckley (1985):\n  r_i = (Π_j M_ij)^(1/n),   w_i = r_i ⊗ (Σ r)^-1,   crisp = (l + m + u)/3,   normalize",
+            'ref' => "Chang, D.-Y. (1996). Applications of the extent analysis method on fuzzy AHP. European Journal of Operational Research, 95(3).\nBuckley, J.J. (1985). Fuzzy hierarchical analysis. Fuzzy Sets and Systems, 17(3).",
+            'notes' => [
+                'id' => ['Penilaian boleh berupa angka Saaty 1–9 (atau kebalikannya), tripel `[l, m, u]`, `TriangularFuzzyNumber`, atau `null` untuk "kebalikan dari sel seberangnya", sehingga cukup mengisi segitiga atas. Angka Saaty diubah menjadi fuzzy: 1 → (1,1,1), x → (x−1, x, x+1) untuk 2–8, 9 → (9,9,9).', '`FuzzyAhpMethod::Chang` (bawaan) atau `FuzzyAhpMethod::Buckley`: `new FuzzyAhp($alternatif, $kriteria, FuzzyAhpMethod::Buckley)`.', 'Konsistensi diuji pada matriks nilai tengah (m) dengan uji CR biasa; CR > 0,1 melempar `InconsistentPairwise` kecuali `->allowInconsistent()`.', '**Metode Chang dapat memberi bobot 0** pada kriteria yang kalah, bahkan pada matriks yang konsisten sempurna (lihat contoh di bawah). Bila itu tidak diinginkan, pakai Buckley.', 'Seperti `Ahp`, nilai sel `DecisionMatrix` diabaikan. Untuk hanya bobot kriteria: `new FuzzyAhpPairwise($matriks)` di `->weightedBy()`.'],
+                'en' => ['Judgments can be Saaty numbers 1–9 (or their reciprocals), `[l, m, u]` triples, `TriangularFuzzyNumber`, or `null` for "reciprocal of the opposite cell", so only one triangle has to be filled in. Saaty numbers become fuzzy numbers: 1 → (1,1,1), x → (x−1, x, x+1) for 2–8, 9 → (9,9,9).', '`FuzzyAhpMethod::Chang` (default) or `FuzzyAhpMethod::Buckley`: `new FuzzyAhp($alternatives, $criteria, FuzzyAhpMethod::Buckley)`.', 'Consistency is tested on the matrix of modal values (m) with the usual CR test; CR > 0.1 throws `InconsistentPairwise` unless `->allowInconsistent()`.', '**Chang\'s method can assign weight 0** to a dominated criterion, even for a perfectly consistent matrix (see the example below). Use Buckley if that is unacceptable.', 'Like `Ahp`, the `DecisionMatrix` cell values are ignored. For criteria weights only: `new FuzzyAhpPairwise($matrix)` in `->weightedBy()`.'],
+            ],
+            'matrix' => 'ahp',
+            'code' => "new FuzzyAhp(\n    alternativePairwise: [\n        'C1' => [[1, 3, 5], [null, 1, 2], [null, null, 1]],     // price: A1 preferred\n        'C2' => [[1, 1/2, 1/4], [null, 1, 1/2], [null, null, 1]], // quality: A3 preferred\n    ],\n    criteriaPairwise: [[1, 3], [null, 1]],                      // C1 is 3x as important as C2\n)",
+            'run' => "(%s)->roundEachStep(4)->evaluate(\$matrix)",
+        ],
+        'fuzzy-topsis' => [
+            'name' => 'Fuzzy TOPSIS',
+            'title' => ['id' => 'Fuzzy TOPSIS', 'en' => 'Fuzzy TOPSIS'],
+            'summary' => [
+                'id' => 'TOPSIS dengan penilaian linguistik ("Tinggi", "Sangat Tinggi") yang dipetakan ke bilangan fuzzy segitiga, mengikuti Chen (2000).',
+                'en' => 'TOPSIS with linguistic ratings ("High", "Very High") mapped to triangular fuzzy numbers, following Chen (2000).',
+            ],
+            'formula' => "benefit: r_ij = (l, m, u) / c_j*,   c_j* = max_i u_ij\ncost:    r_ij = (a_j⁻/u, a_j⁻/m, a_j⁻/l),   a_j⁻ = min_i l_ij\nv_ij = r_ij ⊗ w_j,   FPIS = (1,1,1),   FNIS = (0,0,0)\nd(x, y) = √(⅓ [(x_l − y_l)² + (x_m − y_m)² + (x_u − y_u)²])\nd_i* = Σ_j d(v_ij, (1,1,1)),   d_i⁻ = Σ_j d(v_ij, (0,0,0)),   CC_i = d_i⁻ / (d_i* + d_i⁻)",
+            'ref' => 'Chen, C.-T. (2000). Extensions of the TOPSIS for group decision-making under fuzzy environment. Fuzzy Sets and Systems, 114(1).',
+            'notes' => [
+                'id' => ['Sel berisi istilah linguistik (skala bawaan `LinguisticScale::ratings()`: Sangat Rendah … Sangat Tinggi → (1,1,3) … (7,9,9)) atau angka, yang menjadi bilangan fuzzy tegas. Skala sendiri: `new LinguisticScale([\'Buruk\' => new TriangularFuzzyNumber(1, 2, 3), ...])`.', 'Bobot kriteria: istilah/bilangan fuzzy lewat argumen `criteriaWeights` (skala bawaan `LinguisticScale::importance()` pada [0, 1]), atau bobot tegas dari alur biasa (bobot pada kriteria, `->weightedBy()` seperti `FuzzyAhpPairwise`).', 'Label istilah mengikuti bahasa: `Patih::locale()` (bawaan Indonesia) atau `LinguisticScale::ratings(\'en\')`.', 'Kriteria *cost* membutuhkan batas bawah positif (skala bawaan memenuhinya); jika tidak, dilempar `InvalidMatrix`. `Scale` pada kriteria diabaikan.', 'Satu pengambil keputusan; rata-ratakan penilaian beberapa ahli terlebih dahulu. Ideal positif/negatif adalah (1,1,1)/(0,0,0) seperti pada Chen; versi yang mengambil ideal dari data memberi hasil berbeda.'],
+                'en' => ['Cells hold linguistic terms (default scale `LinguisticScale::ratings()`: Very Low … Very High → (1,1,3) … (7,9,9)) or numbers, which become crisp fuzzy numbers. Your own scale: `new LinguisticScale([\'Poor\' => new TriangularFuzzyNumber(1, 2, 3), ...])`.', 'Criteria weights: terms or fuzzy numbers through the `criteriaWeights` argument (default scale `LinguisticScale::importance()` on [0, 1]), or crisp weights from the usual pipeline (weights on the criteria, `->weightedBy()` such as `FuzzyAhpPairwise`).', 'Term labels follow the language: `Patih::locale()` (default Indonesian) or `LinguisticScale::ratings(\'en\')`.', '*Cost* criteria need positive lower bounds (the default scale has them); otherwise `InvalidMatrix` is thrown. A criterion\'s `Scale` is ignored.', 'One decision maker; average several experts\' ratings beforehand. The ideals are (1,1,1)/(0,0,0) as in Chen; variants that take the ideals from the data give different results.'],
+            ],
+            'matrix' => 'linguistic',
+            'code' => [
+                'id' => "new FuzzyTopsis(criteriaWeights: ['C1' => 'Tinggi', 'C2' => 'Sangat Tinggi', 'C3' => 'Sedang'])",
+                'en' => "new FuzzyTopsis(\n    LinguisticScale::ratings('en'),\n    ['C1' => 'High', 'C2' => 'Very High', 'C3' => 'Medium'],\n    LinguisticScale::importance('en'),\n)",
+            ],
+            'run' => "(%s)->roundEachStep(4)->evaluate(\$matrix)",
+        ],
     ],
 
     'weightings' => [
@@ -144,6 +181,8 @@ return [
             'text' => ['id' => 'Rank Sum: seperti ROC, bobot dari urutan kepentingan. `new RankSum([...])`.', 'en' => 'Rank Sum: like ROC, weights from the order of importance. `new RankSum([...])`.']],
         'ahp' => ['name' => 'AhpPairwise', 'formula' => 'see the AHP page', 'ref' => 'Saaty, T.L. (1980). The Analytic Hierarchy Process. McGraw-Hill.',
             'text' => ['id' => 'Bobot dari matriks perbandingan berpasangan antar kriteria, lengkap dengan uji konsistensi. `new AhpPairwise($matriks, AhpMethod::ColumnMean)`.', 'en' => 'Weights from a pairwise comparison matrix of the criteria, with the consistency check. `new AhpPairwise($matrix, AhpMethod::ColumnMean)`.']],
+        'fuzzyahp' => ['name' => 'FuzzyAhpPairwise', 'formula' => 'see the Fuzzy AHP page', 'ref' => 'Chang, D.-Y. (1996). Applications of the extent analysis method on fuzzy AHP. European Journal of Operational Research, 95(3).',
+            'text' => ['id' => 'Bobot dari matriks perbandingan berpasangan fuzzy (Chang atau Buckley); bobot fuzzy didefuzzifikasi dan dinormalisasi menjadi bobot tegas, sehingga dapat dipasangkan dengan metode apa pun. `new FuzzyAhpPairwise($matriks, FuzzyAhpMethod::Buckley)`.', 'en' => 'Weights from a fuzzy pairwise comparison matrix (Chang or Buckley); the fuzzy weights are defuzzified and normalized into crisp weights, so they pair with any method. `new FuzzyAhpPairwise($matrix, FuzzyAhpMethod::Buckley)`.']],
         'entropy' => ['name' => 'Entropy', 'formula' => "p_ij = x_ij / Σ_i x_ij\ne_j = −(1/ln m) Σ_i p_ij ln p_ij\nd_j = 1 − e_j,   w_j = d_j / Σ d", 'ref' => 'Zeleny, M. (1982). Multiple Criteria Decision Making. McGraw-Hill (after Shannon, 1948).',
             'text' => ['id' => 'Bobot objektif dari data: kriteria yang nilainya lebih bervariasi mendapat bobot lebih besar. Butuh minimal 2 alternatif dan nilai tidak negatif; jenis kriteria tidak berpengaruh.', 'en' => 'Objective weights from the data: criteria whose values vary more get more weight. Needs at least 2 alternatives and non-negative values; the criterion type is irrelevant.']],
         'critic' => ['name' => 'Critic', 'formula' => "min-max normalize (benefit/cost)\nC_j = σ_j · Σ_k (1 − r_jk)     (sample σ, Pearson r)\nw_j = C_j / Σ C", 'ref' => 'Diakoulaki, D., Mavrotas, G. & Papayannakis, L. (1995). Determining objective weights in multiple criteria problems: the CRITIC method. Computers & Operations Research, 22(7).',

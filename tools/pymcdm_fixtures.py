@@ -190,4 +190,128 @@ set2["electre"] = {
 }
 out["set2"] = set2
 
+# ---------------------------------------------------------------- 0.3: fuzzy AHP and fuzzy TOPSIS
+SAATY = {1: (1, 1, 1), 2: (1, 2, 3), 3: (2, 3, 4), 4: (3, 4, 5), 5: (4, 5, 6), 6: (5, 6, 7), 7: (6, 7, 8), 8: (7, 8, 9), 9: (9, 9, 9)}
+
+
+def fuzzify(x):
+    if x >= 1:
+        return np.array(SAATY[int(round(x))], dtype=float)
+    return 1.0 / np.array(SAATY[int(round(1 / x))], dtype=float)[::-1]
+
+
+def fuzzy_matrix(upper):
+    n = len(upper)
+    crisp = np.ones((n, n))
+    for i in range(n):
+        for j in range(i + 1, n):
+            crisp[i, j] = upper[i][j]
+            crisp[j, i] = 1.0 / upper[i][j]
+    return crisp, np.array([[fuzzify(crisp[i, j]) for j in range(n)] for i in range(n)])
+
+
+def chang(tfn):
+    n = tfn.shape[0]
+    rs = tfn.sum(axis=1)
+    tot = rs.sum(axis=0)
+    syn = rs * np.array([1 / tot[2], 1 / tot[1], 1 / tot[0]])
+
+    def v(s2, s1):  # V(S2 >= S1)
+        if s2[1] >= s1[1]:
+            return 1.0
+        if s1[0] >= s2[2]:
+            return 0.0
+        return (s1[0] - s2[2]) / ((s2[1] - s2[2]) - (s1[1] - s1[0]))
+
+    d = np.array([min(v(syn[i], syn[k]) for k in range(n) if k != i) for i in range(n)]) if n > 1 else np.ones(1)
+    return syn, d, d / d.sum()
+
+
+def buckley(tfn):
+    n = tfn.shape[0]
+    r = np.prod(tfn, axis=1) ** (1.0 / n)
+    tot = r.sum(axis=0)
+    w = r * np.array([1 / tot[2], 1 / tot[1], 1 / tot[0]])
+    crisp = w.mean(axis=1)
+    return r, w, crisp / crisp.sum()
+
+
+def consistency(crisp):
+    n = crisp.shape[0]
+    cs = crisp.sum(axis=0)
+    w = (crisp / cs).mean(axis=1)
+    lam = float((cs * w).sum())
+    ci = (lam - n) / (n - 1)
+    ri = {3: 0.58, 4: 0.90, 5: 1.12}.get(n, 0.0)
+    return lam, ci, (ci / ri if ri else 0.0)
+
+
+from pyDecision.algorithm import fuzzy_ahp_method
+
+upper = [[1, 3, 5, 7], [None, 1, 3, 5], [None, None, 1, 3], [None, None, None, 1]]
+crisp, tfn = fuzzy_matrix(upper)
+syn, d_prime, chang_w = chang(tfn)
+r_geo, fuzzy_w, buckley_w = buckley(tfn)
+# Buckley vs the independent pyDecision implementation
+_, _, py_w, _ = fuzzy_ahp_method([[tuple(c) for c in row] for row in tfn])
+assert np.allclose(buckley_w, py_w), (buckley_w, py_w)
+lam, ci, cr = consistency(crisp)
+
+# perfectly consistent (CR = 0), yet Chang's method gives the third criterion weight 0
+zero_upper = [[1, 2, 4], [None, 1, 2], [None, None, 1]]
+_, zero_tfn = fuzzy_matrix(zero_upper)
+_, zero_d, zero_w = chang(zero_tfn)
+
+two_upper = [[1, 2], [None, 1]]
+_, two_tfn = fuzzy_matrix(two_upper)
+
+out["set3"] = {
+    "ahp_upper": upper,
+    "ahp_chang": chang_w.tolist(), "ahp_chang_d": d_prime.tolist(), "ahp_chang_synthetic": syn.tolist(),
+    "ahp_buckley": buckley_w.tolist(), "ahp_buckley_geometric": r_geo.tolist(), "ahp_buckley_fuzzy": fuzzy_w.tolist(),
+    "ahp_modal_consistency": {"lambda_max": lam, "ci": ci, "cr": cr},
+    "ahp_zero_upper": zero_upper, "ahp_zero_chang": zero_w.tolist(), "ahp_zero_d": zero_d.tolist(),
+    "ahp_two_upper": two_upper, "ahp_two_chang": chang(two_tfn)[2].tolist(), "ahp_two_buckley": buckley(two_tfn)[2].tolist(),
+}
+
+RATINGS = {"Very Low": (1, 1, 3), "Low": (1, 3, 5), "Medium": (3, 5, 7), "High": (5, 7, 9), "Very High": (7, 9, 9)}
+IMPORTANCE = {"Very Low": (0, 0, .25), "Low": (0, .25, .5), "Medium": (.25, .5, .75), "High": (.5, .75, 1), "Very High": (.75, 1, 1)}
+labels = list(RATINGS)
+terms = [[labels[k] for k in row] for row in np.random.default_rng(7).integers(0, 5, size=(5, 4))]
+weight_terms = ["Very High", "High", "Medium", "Low"]
+ftypes = ["cost", "benefit", "benefit", "benefit"]
+
+
+def chen(rating_tfn, weight_tfn, types):
+    m, k = rating_tfn.shape[:2]
+    v = np.zeros_like(rating_tfn)
+    for j in range(k):
+        col = rating_tfn[:, j]
+        if types[j] == "benefit":
+            r = col / col[:, 2].max()
+        else:
+            a_min = col[:, 0].min()
+            r = np.stack([a_min / col[:, 2], a_min / col[:, 1], a_min / col[:, 0]], axis=1)
+        v[:, j] = r * weight_tfn[j]
+    d_star = np.sqrt(((v - 1.0) ** 2).sum(axis=2) / 3).sum(axis=1)
+    d_minus = np.sqrt(((v - 0.0) ** 2).sum(axis=2) / 3).sum(axis=1)
+    return d_star, d_minus, d_minus / (d_star + d_minus)
+
+
+rating_tfn = np.array([[RATINGS[t] for t in row] for row in terms], dtype=float)
+weight_tfn = np.array([IMPORTANCE[t] for t in weight_terms], dtype=float)
+d_star, d_minus, cc = chen(rating_tfn, weight_tfn, ftypes)
+# crisp-weight variant: weights are (w, w, w) with w = normalised centroid of the importance terms
+cw = weight_tfn.mean(axis=1)
+cw = cw / cw.sum()
+crisp_w = np.stack([cw, cw, cw], axis=1)
+_, _, cc_crisp = chen(rating_tfn, crisp_w, ftypes)
+
+out["set3"]["topsis"] = {
+    "terms": terms, "weight_terms": weight_terms, "types": ftypes,
+    "cc": cc.tolist(), "d_star": d_star.tolist(), "d_minus": d_minus.tolist(), "cc_crisp_weights": cc_crisp.tolist(),
+    "ratings_table": {k: list(v) for k, v in RATINGS.items()},
+    "importance_table": {k: list(v) for k, v in IMPORTANCE.items()},
+}
+
 print(json.dumps(out, indent=2))

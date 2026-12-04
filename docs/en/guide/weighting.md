@@ -44,6 +44,12 @@ Weights from a pairwise comparison matrix of the criteria, with the consistency 
 
 Reference: Saaty, T.L. (1980). The Analytic Hierarchy Process. McGraw-Hill.
 
+## `FuzzyAhpPairwise`
+
+Weights from a fuzzy pairwise comparison matrix (Chang or Buckley); the fuzzy weights are defuzzified and normalized into crisp weights, so they pair with any method. `new FuzzyAhpPairwise($matrix, FuzzyAhpMethod::Buckley)`.
+
+Reference: Chang, D.-Y. (1996). Applications of the extent analysis method on fuzzy AHP. European Journal of Operational Research, 95(3).
+
 ## `Entropy`
 
 Objective weights from the data: criteria whose values vary more get more weight. Needs at least 2 alternatives and non-negative values; the criterion type is irrelevant.

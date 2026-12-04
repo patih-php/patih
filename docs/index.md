@@ -12,8 +12,8 @@ hero:
       text: GitHub
       link: https://github.com/patih/patih
 features:
-  - title: 8 metode
-    details: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, dengan varian yang mengikuti rujukan Indonesia.
+  - title: 10 metode
+    details: SAW, WP, TOPSIS, AHP, MOORA, VIKOR, PROMETHEE II, ELECTRE I, Fuzzy AHP, Fuzzy TOPSIS, dengan varian yang mengikuti rujukan Indonesia.
   - title: Langkah perhitungan
     details: Setiap tabel antara tercatat dan dapat diekspor ke Markdown, HTML, LaTeX, atau JSON, dalam bahasa Indonesia atau Inggris.
   - title: Komposisi
