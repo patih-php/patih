@@ -193,6 +193,29 @@ final class Patih\Scale\RangeScale implements Patih\Scale\Scale
 interface Patih\Scale\Scale
   public abstract function convert(string|int|float $raw): ?float
   public abstract function describe(): array
+final class Patih\Trace\Compare\Diagnosis
+  public function __construct(Patih\Trace\Compare\DiscrepancyCause $cause, Patih\Trace\Compare\TraceComparison $comparison, ?int $roundingDecimals = NULL, ?string $variant = NULL): mixed
+  public function reproduced(): bool
+enum Patih\Trace\Compare\DiscrepancyCause
+  const None
+  const Rounding
+  const Variant
+  const Unexplained
+  public static function cases(): array
+  public static function from(string|int $value): static
+  public static function tryFrom(string|int $value): ?static
+final class Patih\Trace\Compare\StepDeviation
+  public function __construct(string $key, float $maxAbsDeviation, ?string $worstCell, bool $structural, bool $withinTolerance): mixed
+final class Patih\Trace\Compare\TraceComparator
+  public function __construct(float $tolerance = 1.0E-9): mixed
+  public function compare(Patih\Trace\Trace $trace, array $reference): Patih\Trace\Compare\TraceComparison
+  public function diagnose(Patih\Method\Method $method, Patih\Domain\DecisionMatrix $matrix, array $reference, array $variants = array (
+), int $maxDecimals = 6): Patih\Trace\Compare\Diagnosis
+  public static function forPrintedDecimals(int $decimals): self
+final class Patih\Trace\Compare\TraceComparison
+  public function __construct(array $deviations, array $unmatchedKeys, float $tolerance): mixed
+  public function firstDivergence(): ?string
+  public function matches(): bool
 abstract class Patih\Trace\Export\AbstractExporter implements Patih\Trace\Export\Exporter
   public function __construct(?string $locale = NULL, int $precision = 4): mixed
   protected function format(string|int|float|bool $value): string

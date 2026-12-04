@@ -141,6 +141,29 @@ Patih::locale('en');   // ganti label jejak ke bahasa Inggris
 
 Tabel HTML membawa *class hook* tanpa CSS bawaan; keluaran LaTeX memakai `booktabs`.
 
+### Mereproduksi tabel yang dipublikasikan
+
+Tabel di skripsi jarang sama dengan keluaran perangkat lunak: pembulatan tiap langkah, varian metode lain, atau salah
+hitung. `TraceComparator` membandingkan tabel yang dicetak dengan trace, menyebut langkah pertama yang menyimpang, dan
+menunjukkan apakah pembulatan atau varian metode yang menjelaskan perbedaannya.
+
+```php
+use Patih\Trace\Compare\TraceComparator;
+
+$printed = ['wp.s' => ['A1' => [0.820], 'A2' => [0.885], 'A3' => [0.870]]];   // kunci langkah => baris => angka
+
+$diagnosis = (new TraceComparator())->diagnose(
+    Patih::method('wp'),
+    $matrix,
+    $printed,
+    ['normalized-ratio' => new WeightedProduct(CostHandling::NormalizedRatio)],   // varian yang dicoba
+);
+
+$diagnosis->cause;                          // DiscrepancyCause::Rounding | Variant | Unexplained | None
+$diagnosis->roundingDecimals;               // misalnya 3
+$diagnosis->comparison->firstDivergence();  // misalnya 'scores'
+```
+
 ### Konversi nilai dengan skala
 
 ```php

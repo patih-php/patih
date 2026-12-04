@@ -17,6 +17,7 @@ function sidebar(prefix: string, id: boolean) {
         { text: id ? 'Konversi nilai' : 'Value conversion', link: `${prefix}/guide/scales` },
         { text: id ? 'Keputusan kelompok' : 'Group decisions', link: `${prefix}/guide/group` },
         { text: id ? 'Trace dan ekspor' : 'Trace and export', link: `${prefix}/guide/trace` },
+        { text: id ? 'Mereproduksi tabel' : 'Reproducing tables', link: `${prefix}/guide/reproduce` },
       ],
     },
     {

@@ -18,6 +18,9 @@ use Patih\Group\GroupAggregation;
 use Patih\Patih;
 use Patih\Scale\CategoricalScale;
 use Patih\Scale\RangeScale;
+use Patih\Method\CostHandling;
+use Patih\Method\WeightedProduct;
+use Patih\Trace\Compare\TraceComparator;
 use Patih\Trace\Export\HtmlTableExporter;
 use Patih\Trace\Export\LatexExporter;
 use Patih\Trace\Export\MarkdownExporter;
@@ -344,6 +347,39 @@ foreach (LOCALES as $locale) {
     $page .= '## ' . ($id ? 'Contoh keluaran LaTeX' : 'LaTeX output example') . "\n\n```latex\n" . trim((new LatexExporter($locale, 4))->export($tiny)) . "\n```\n\n";
     $page .= '## HTML' . "\n\n" . ($id ? 'HTML semantik dengan kelas `patih-*`, tanpa CSS bawaan (cocok dengan Bootstrap atau Tailwind).' : 'Semantic HTML with `patih-*` class hooks and no bundled CSS (works with Bootstrap or Tailwind).') . "\n\n```html\n" . trim((new HtmlTableExporter($locale, 4))->export($tiny)) . "\n```\n";
     write(($id ? '' : 'en/') . 'guide/trace.md', $page);
+}
+
+// ------------------------------------------------------------------ reproduce page
+$printedTrace = (new WeightedProduct(CostHandling::NormalizedRatio))->roundEachStep(3)->evaluate(suppliers())->trace();
+$printed = [];
+foreach ($printedTrace->steps as $step) {
+    if ($step->key === 'wp.s') {
+        $printed['wp.s'] = array_map(static fn(array $cells): array => array_map('floatval', array_values($cells)), $step->rows);
+    }
+}
+$diagnosis = (new TraceComparator())->diagnose(
+    Patih::method('wp'),
+    suppliers(),
+    $printed,
+    ['normalized-ratio' => new WeightedProduct(CostHandling::NormalizedRatio)],
+);
+$printedRows = implode(', ', array_map(static fn(string $code, array $cells): string => "'$code' => [" . number_format($cells[0], 3, '.', '') . ']', array_keys($printed['wp.s']), $printed['wp.s']));
+foreach (LOCALES as $locale) {
+    $id = $locale === 'id';
+    $page = '# ' . ($id ? 'Mereproduksi tabel yang dipublikasikan' : 'Reproducing published tables') . "\n\n";
+    $page .= $id
+        ? "Tabel Bab IV sering tidak sama dengan hasil perangkat lunak: pembulatan tiap langkah, varian metode yang berbeda (mis. perlakuan kriteria *cost* pada WP), atau salah hitung. `TraceComparator` membandingkan tabel yang dicetak dengan trace dan menyebut **langkah pertama yang menyimpang** serta penyebab yang paling mungkin.\n\n"
+        : "Chapter IV tables often differ from software output: per-step rounding, a different method variant (for example cost handling in WP), or an arithmetic slip. `TraceComparator` compares the printed tables with a trace and names the **first diverging step** and the most likely cause.\n\n";
+    $page .= "```php\nuse Patih\\Trace\\Compare\\TraceComparator;\n\n// step key => row label => numbers in column order (only the tables the paper prints)\n\$printed = ['wp.s' => [$printedRows]];\n\n\$diagnosis = (new TraceComparator())->diagnose(\n    Patih::method('wp'),\n    \$matrix,\n    \$printed,\n    ['normalized-ratio' => new WeightedProduct(CostHandling::NormalizedRatio)],   // variants to try\n);\n\n\$diagnosis->cause;                          // DiscrepancyCause::" . ucfirst($diagnosis->cause->value) . "\n\$diagnosis->variant;                        // " . var_export($diagnosis->variant, true) . "\n\$diagnosis->roundingDecimals;                // " . var_export($diagnosis->roundingDecimals, true) . "\n\$diagnosis->comparison->firstDivergence(); // " . var_export($diagnosis->comparison->firstDivergence(), true) . "\n```\n\n";
+    $page .= '## ' . ($id ? 'Cara kerja' : 'How it works') . "\n\n";
+    $page .= $id
+        ? "1. Bandingkan trace presisi penuh dengan tabel cetak (toleransi `new TraceComparator(1e-9)`, atau `TraceComparator::forPrintedDecimals(2)` untuk setengah satuan digit terakhir yang dicetak).\n2. Bila berbeda, coba `roundEachStep(1..n)` (nilai bulat diteruskan ke langkah berikutnya).\n3. Bila masih berbeda, coba tiap varian yang Anda berikan, dengan dan tanpa pembulatan.\n4. Bila tidak ada yang cocok, hasilnya `DiscrepancyCause::Unexplained` dan `comparison->firstDivergence()` menunjuk langkah pertama yang berbeda (urutan perhitungan, bukan urutan tabel Anda), dengan sel terburuknya di `deviations[i]->worstCell`.\n"
+        : "1. Compare the full-precision trace with the printed tables (tolerance `new TraceComparator(1e-9)`, or `TraceComparator::forPrintedDecimals(2)` for half a unit in the last printed place).\n2. If they differ, try `roundEachStep(1..n)` (rounded values feed forward).\n3. If they still differ, try each variant you supply, with and without rounding.\n4. If nothing matches the result is `DiscrepancyCause::Unexplained`, and `comparison->firstDivergence()` points at the first differing step (calculation order, not the order of your tables), with the worst cell in `deviations[i]->worstCell`.\n";
+    $page .= "\n## " . ($id ? 'Catatan' : 'Notes') . "\n\n";
+    $page .= $id
+        ? "- Hanya sel numerik pada tabel referensi yang dibandingkan; langkah yang tidak ada di referensi diabaikan.\n- Kunci langkah yang tidak dihasilkan metode (mis. `topsis.ideal` pada SAW) dilaporkan di `unmatchedKeys`; itu pertanda metode atau varian berbeda.\n- Penyebab adalah petunjuk, bukan bukti: penulis asli mungkin memakai alat lain yang kebetulan menghasilkan angka yang sama.\n"
+        : "- Only numeric cells of the reference tables are compared; steps absent from the reference are ignored.\n- Step keys the method does not produce (for example `topsis.ideal` for SAW) are reported in `unmatchedKeys`; that signals a different method or variant.\n- The cause is a hint, not proof: the original author may have used another tool that happens to give the same numbers.\n";
+    write(($id ? '' : 'en/') . 'guide/reproduce.md', $page);
 }
 
 // ------------------------------------------------------------------ getting started + home

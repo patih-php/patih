@@ -140,6 +140,29 @@ echo (new MarkdownExporter())->export($result->trace());
 
 HTML tables carry class hooks and no bundled CSS; LaTeX output uses `booktabs`.
 
+### Reproduce a published table
+
+Thesis tables rarely match software output: per-step rounding, another method variant, or an arithmetic slip.
+`TraceComparator` compares the tables a paper prints with the calculation trace, names the first diverging step and
+tells whether rounding or a variant explains the difference.
+
+```php
+use Patih\Trace\Compare\TraceComparator;
+
+$printed = ['wp.s' => ['A1' => [0.820], 'A2' => [0.885], 'A3' => [0.870]]];   // step key => row => numbers
+
+$diagnosis = (new TraceComparator())->diagnose(
+    Patih::method('wp'),
+    $matrix,
+    $printed,
+    ['normalized-ratio' => new WeightedProduct(CostHandling::NormalizedRatio)],   // variants to try
+);
+
+$diagnosis->cause;                          // DiscrepancyCause::Rounding | Variant | Unexplained | None
+$diagnosis->roundingDecimals;               // e.g. 3
+$diagnosis->comparison->firstDivergence();  // e.g. 'scores'
+```
+
 ### Convert raw values with scales
 
 ```php
